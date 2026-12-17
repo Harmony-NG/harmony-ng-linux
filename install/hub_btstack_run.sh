@@ -27,4 +27,9 @@ while :; do
   sleep 1
   _hci=$((_hci + 1))
 done
+# Raspberry Pi OS keeps Bluetooth soft-blocked (rfkill) until BlueZ unblocks it; BlueZ is off
+# here, so unblock it ourselves or binding hci0 fails with ERFKILL
+for _r in /sys/class/rfkill/rfkill*; do
+  [ "$(cat "$_r/type" 2>/dev/null)" = bluetooth ] && echo 0 > "$_r/soft" 2>/dev/null
+done
 exec /data/harmony/bin/hub_btstack
