@@ -1,0 +1,26 @@
+#!/bin/sh
+# This project's unit tests, with AddressSanitizer and UBSan, against the core headers in core/:
+#   tests/test_ir_lirc.c        the LIRC IR backend through FIFOs
+#   tests/test_platform_linux.c the platform answers
+# and that every file descriptor src/ opens is close-on-exec (plugins are children of hub_daemon).
+set -eu
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+OUT="$HERE/build/tests"
+mkdir -p "$OUT"
+CORE_INC="$HERE/core/payload/source"
+[ -f "$CORE_INC/ir_i2s.h" ] || { echo "core/ is empty: git submodule update --init" >&2; exit 1; }
+CFLAGS="-Wall -Wextra -Werror -Werror=implicit-function-declaration -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all"
+fail=0
+
+gcc $CFLAGS -pthread -I"$CORE_INC" -o "$OUT/test_ir_lirc" "$HERE/tests/test_ir_lirc.c" "$HERE/src/ir_lirc.c"
+"$OUT/test_ir_lirc" || fail=1
+
+gcc $CFLAGS -I"$HERE/src" -o "$OUT/test_platform_linux" "$HERE/tests/test_platform_linux.c"
+"$OUT/test_platform_linux" || fail=1
+
+# open(), socket(), pipe() without O_CLOEXEC / SOCK_CLOEXEC / pipe2(..., O_CLOEXEC)
+leaks=$(grep -nE '\b(open|socket|pipe)\(' "$HERE"/src/*.c | grep -v CLOEXEC || true)
+if [ -n "$leaks" ]; then echo "[-] FAIL: not close-on-exec:"; echo "$leaks"; fail=1; else echo "  ok  every fd in src/ is close-on-exec"; fi
+
+[ "$fail" = 0 ] && echo "[+] all tests passed" || echo "[-] tests FAILED"
+exit "$fail"

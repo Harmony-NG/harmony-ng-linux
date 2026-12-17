@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: x86_64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Build tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential git file
+      - name: Unit tests
+        run: tests/run.sh
+      - name: Build
+        run: ./build.sh
+      - name: Check the binaries
+        run: |
+          file build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/lib/libbearssl.so.0
+          strings build/output/hub_daemon | grep -q linux-${{ matrix.arch == 'arm64' && 'arm64' || 'x86_64' }}
+      - name: Package
+        run: |
+          mkdir -p dist/harmony-ng-linux
+          cp -R build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/lib install dist/harmony-ng-linux/
+          tar -czf harmony-ng-linux-${{ matrix.arch }}.tar.gz -C dist harmony-ng-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harmony-ng-linux-${{ matrix.arch }}
+          path: harmony-ng-linux-${{ matrix.arch }}.tar.gz
