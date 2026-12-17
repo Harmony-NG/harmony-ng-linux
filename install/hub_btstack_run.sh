@@ -32,4 +32,30 @@ done
 for _r in /sys/class/rfkill/rfkill*; do
   [ "$(cat "$_r/type" 2>/dev/null)" = bluetooth ] && echo 0 > "$_r/soft" 2>/dev/null
 done
+# A Raspberry Pi's Broadcom controller starts with a placeholder address that every such Pi
+# shares; BlueZ would set the board's own, but hub_btstack takes the controller without it. Write
+# the Pi's address once to bt_bd_addr.conf (hub_btstack sets it at power on; edit the file to use
+# another one): the firmware's local-bd-address from the device tree, else the one Raspberry Pi
+# OS derives from the serial number (b8:27:eb and the serial's last 3 bytes XOR 0xaa).
+_conf=/data/harmony/bt_bd_addr.conf
+if [ ! -s "$_conf" ] && grep -q "Raspberry Pi" /proc/device-tree/model 2>/dev/null; then
+  _addr=
+  for _p in $(find /proc/device-tree -name local-bd-address 2>/dev/null); do
+    # stored least significant byte first
+    _a=$(od -An -tx1 -N6 "$_p" | awk 'NF==6 && $0 ~ /[1-9a-f]/ {print $6":"$5":"$4":"$3":"$2":"$1}')
+    [ -n "$_a" ] && { _addr=$_a; break; }
+  done
+  if [ -z "$_addr" ]; then
+    _s=$(tr -d '\0' < /proc/device-tree/serial-number 2>/dev/null | tail -c 6)
+    case "$_s" in
+      [0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F])
+        _addr=$(printf 'b8:27:eb:%02x:%02x:%02x' $((0x$(echo "$_s" | cut -c1-2) ^ 0xaa)) \
+          $((0x$(echo "$_s" | cut -c3-4) ^ 0xaa)) $((0x$(echo "$_s" | cut -c5-6) ^ 0xaa))) ;;
+    esac
+  fi
+  if [ -n "$_addr" ]; then
+    echo "$_addr" > "$_conf"
+    echo "Bluetooth address for this Pi: $_addr (in $_conf)"
+  fi
+fi
 exec /data/harmony/bin/hub_btstack

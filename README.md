@@ -75,7 +75,10 @@ uses), the web UI into `/cache/www`, and two services:
 - `hub_btstack.service`: Bluetooth. It stops and disables BlueZ's `bluetooth.service`: hub_btstack
   uses the controller (`hci0`) itself. The web UI's Bluetooth switch still works (the service waits
   while Bluetooth is off). `install.sh --uninstall` removes both; then `systemctl enable --now bluetooth`
-  gives the controller back to BlueZ.
+  gives the controller back to BlueZ. Without BlueZ nothing else prepares the controller, so before
+  hub_btstack starts the service clears Bluetooth's rfkill soft block, and on a Raspberry Pi it writes
+  the Pi's own Bluetooth address once to `/data/harmony/bt_bd_addr.conf` (the controller otherwise
+  starts with a placeholder address every such Pi shares). Edit that file to use another address.
 
 It also installs `wget` when missing (plugin downloads use it). Settings stay in `/data/harmony` across
 installs and an uninstall. Logs: `journalctl -u hub_daemon -u hub_btstack`, and `/tmp/hub-btstack.log`.
