@@ -36,7 +36,7 @@ Core keeps no Linux-specific code; changes core needs go there as pull requests.
 | hub_id | mfg partition (else the ath0 MAC) | the Wi-Fi adapter's MAC (else the default route's adapter) |
 | IR | `/dev/i2s` | the kernel's LIRC devices (`/dev/lirc*`) |
 | Bluetooth | CSR8811 over BCSP | the board's controller as `hci0`, over the HCI user channel |
-| Plugins | all | those without binaries of their own (`"platform": "any"`): Hub plugin binaries are MIPS |
+| Plugins | all | `linux-<arch>` builds (harmony-ng-plugins' `PLATFORM=linux-arm64` ..., not published in its `repository.json` yet; install the archive by hand) and `"platform": "any"` ones. `ps5-wake`'s cold wake needs the Hub's CSR8811 and is skipped |
 
 `GET /api/system-info` reports `"platform": "linux"`. The reporting routes (`/api/network-status`,
 `/api/update-status`, `GET /api/usb-storage`) still answer.
