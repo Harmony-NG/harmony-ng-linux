@@ -117,6 +117,23 @@ The transmitter and the receiver are found by what they can do. With more than o
 `HARMONY_LIRC_TX=/dev/lirc0,/dev/lirc2` (in IR port order) and `HARMONY_LIRC_RX=/dev/lirc1` in
 `hub_daemon.service` (`Environment=`).
 
+## Boards without GPIO: USB and built-in IR
+
+Any IR device whose kernel driver gives a `/dev/lirc` device works as well, with nothing to wire: a
+transmitter must be able to send pulses, a receiver to record raw timings (mode2). See what a board
+has with `ls /dev/lirc*` and `ir-ctl -f -d /dev/lirc0` (from `v4l-utils`).
+
+- USB IR transceivers on the kernel's `mceusb` driver (Windows Media Center "eHome" and compatible
+  ones) send and receive. Many have jacks for plug-in emitter cables: every emitter sends every code
+  (harmony-ng's IR ports are `/dev/lirc` devices, not jacks), so place them where they reach.
+- A TV box often has an IR receiver for its own remote. On many boards its driver (for example
+  `meson-ir` on Amlogic boxes) gives a `/dev/lirc` receiver: harmony-ng can learn codes with it. It
+  cannot send.
+
+Name the devices with `HARMONY_LIRC_TX` and `HARMONY_LIRC_RX` as above when there is more than one.
+
+## Raspberry Pi Bluetooth
+
 A Pi 3, 3A+, 4 or 5 has Bluetooth on board. On a Pi 3 or 3A+ Wi-Fi and Bluetooth share one antenna:
 use 5 GHz Wi-Fi where you can.
 
