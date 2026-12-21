@@ -10,6 +10,10 @@ harmony-ng's own. Harmony RF remotes are not supported: a Pi has no CC2544 radio
 with the kernel's `rc-loopback` IR device and BlueZ's virtual Bluetooth controllers. The first hardware tests are on a
 Raspberry Pi 3A+.
 
+A possible future RISC-V Linux target, the ESP32-S31, is tracked in
+[discussion #7](https://github.com/dwglazer/harmony-ng-linux/discussions/7), for when boards and
+Espressif's Linux BSP mature.
+
 ## How it fits with harmony-ng
 
 The firmware is harmony-ng's: it is pinned as a submodule in `core/`, and built with core's
