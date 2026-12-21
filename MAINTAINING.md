@@ -1,6 +1,6 @@
 # Maintaining harmony-ng-linux
 
-How releases are made is in the [README](README.md#releases). This page covers what is not in there.
+How releases are made is in the [README](README.md#updating-core-and-releases). This page covers what is not in there.
 
 ## Automatic releases
 
