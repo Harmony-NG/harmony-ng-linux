@@ -18,6 +18,11 @@ mkdir -p "$OUT"
 CORE_INC="$HERE/core/payload/source"
 [ -f "$CORE_INC/ir_i2s.h" ] || { echo "core/ is empty: git submodule update --init" >&2; exit 1; }
 CFLAGS="-Wall -Wextra -Werror -Werror=implicit-function-declaration -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all"
+# as build.sh: a 32-bit compiler without 64-bit time_t and file offsets by default gets them, so the
+# tests run what ships (a 32-bit readdir also fails with EOVERFLOW under qemu on a 64-bit host)
+if [ "$(printf '__SIZEOF_POINTER__ _TIME_BITS\n' | $CC -E -P -x c - 2>/dev/null | tr -d ' ')" = 4_TIME_BITS ]; then
+  CFLAGS="$CFLAGS -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64"
+fi
 fail=0
 
 $CC $CFLAGS -pthread -I"$CORE_INC" -o "$OUT/test_ir_lirc" "$HERE/tests/test_ir_lirc.c" "$HERE/src/ir_lirc.c"

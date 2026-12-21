@@ -7,6 +7,9 @@ on:
 jobs:
   build-test:
     name: build-test (${{ matrix.arch }})
+    # Built on Debian 12 (glibc 2.36): a package then runs on Debian 12 / Raspberry Pi OS 12 and newer.
+    # Ubuntu 24.04's glibc 2.39 made every program need GLIBC_2.38 (__isoc23_strtol ...).
+    container: debian:bookworm
     strategy:
       fail-fast: false
       matrix:
@@ -20,17 +23,29 @@ jobs:
             runner: ubuntu-24.04
             cc: arm-linux-gnueabihf-gcc
             run: qemu-arm -L /usr/arm-linux-gnueabihf
-            packages: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross libasan8-armhf-cross libubsan1-armhf-cross qemu-user
+            packages: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross libasan8-armhf-cross libubsan1-armhf-cross
+            # Debian 12's qemu 7.2 answers the LIRC ioctls with ENOSYS; backports has a newer one
+            backports: qemu-user
     env:
       CC: ${{ matrix.cc || 'gcc' }}
       RUN: ${{ matrix.run }}
     runs-on: ${{ matrix.runner }}
     steps:
+      # before the checkout: without git in the container it downloads the tree without submodules
+      - name: Build tools
+        run: |
+          if [ -n "${{ matrix.backports }}" ]; then
+            echo "deb http://deb.debian.org/debian bookworm-backports main" > /etc/apt/sources.list.d/backports.list
+          fi
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential git file ca-certificates binutils ${{ matrix.packages }}
+          if [ -n "${{ matrix.backports }}" ]; then
+            apt-get install -y --no-install-recommends -t bookworm-backports ${{ matrix.backports }}
+          fi
+          git config --global --add safe.directory '*'
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - name: Build tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential git file ${{ matrix.packages }}
       - name: Unit tests
         run: tests/run.sh
       - name: Build
@@ -40,6 +55,14 @@ jobs:
           file build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/lib/libbearssl.so.0
           file build/output/hub_daemon | grep -q '${{ matrix.arch == 'armhf' && 'ELF 32-bit LSB.*ARM' || matrix.arch == 'arm64' && 'ELF 64-bit LSB.*aarch64' || 'ELF 64-bit LSB.*x86-64' }}'
           strings build/output/hub_daemon | grep -q linux-${{ matrix.arch }}
+          grep -qx 'v[0-9].*' build/output/CORE_VERSION
+      - name: Check the glibc versions needed
+        run: |
+          # every program must start on glibc 2.36 (Debian 12, Raspberry Pi OS 12)
+          need=$(readelf --dyn-syms -W build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack \
+            build/output/lib/libbearssl.so.0 | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -uV | tail -1)
+          echo "newest glibc symbol: $need"
+          [ "$(printf '%s\nGLIBC_2.36\n' "$need" | sort -V | tail -1)" = GLIBC_2.36 ]
       - name: Package
         run: |
           mkdir -p dist/harmony-ng-linux
