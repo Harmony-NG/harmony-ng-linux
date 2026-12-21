@@ -1,0 +1,19 @@
+[Unit]
+# The Raspberry Pi image's one install: the release package and web UI that image/build-image.sh put
+# in /opt/harmony-ng-linux, installed by its own install.sh, with no network needed. Once
+# /data/harmony/bin/hub_daemon is there this never runs again; get.sh then updates as on any board.
+Description=harmony-ng: install on the first boot
+ConditionPathExists=/opt/harmony-ng-linux/install/install.sh
+ConditionPathExists=!/data/harmony/bin/hub_daemon
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /opt/harmony-ng-linux/install/install.sh --from /opt/harmony-ng-linux --www /opt/harmony-ng-linux/www.tar.gz --no-start
+# --no-start and --no-block: hub_daemon waits for the network, and this boot job must not wait for it
+ExecStartPost=/bin/systemctl start --no-block hub_daemon.service hub_btstack.service
+StandardOutput=journal+console
+
+[Install]
+WantedBy=multi-user.target
