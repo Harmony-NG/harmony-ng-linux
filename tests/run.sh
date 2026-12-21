@@ -4,6 +4,7 @@
 #   tests/test_platform_linux.c the platform answers
 #   tests/test_get.sh           the one-line install (install/get.sh, tools/release-assets.sh)
 #   tests/test_wifi.sh          the image's Wi-Fi from Imager (image/harmony-ng-wifi.py)
+#   tests/test_release_tools.sh the release automation's decisions (tools/release-lib.sh)
 # and that every file descriptor src/ opens is close-on-exec (plugins are children of hub_daemon).
 #
 #   tests/run.sh                                                   # host gcc
@@ -40,6 +41,8 @@ if [ -n "$leaks" ]; then echo "[-] FAIL: not close-on-exec:"; echo "$leaks"; fai
 # the one-line install against a release folder (a shell test: runs on this machine, not under RUN)
 sh "$HERE/tests/test_get.sh" || fail=1
 sh "$HERE/tests/test_wifi.sh" || fail=1
+# the release automation's decisions (tools/release-lib.sh)
+sh "$HERE/tests/test_release_tools.sh" || fail=1
 
 [ "$fail" = 0 ] && echo "[+] all tests passed" || echo "[-] tests FAILED"
 exit "$fail"

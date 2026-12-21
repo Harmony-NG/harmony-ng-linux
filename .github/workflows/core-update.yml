@@ -1,0 +1,43 @@
+name: core update
+
+# Every 6 hours: is there a newer core release than core/? If so, open a PR that moves core/ to it
+# (tools/core-update.sh). A patch or minor release merges itself once CI passes; a major one waits for
+# a maintainer (label needs-review). Merged, CI on main publishes the release (tools/auto-release.sh).
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-update
+
+jobs:
+  core-update:
+    runs-on: ubuntu-24.04
+    steps:
+      # RELEASE_BOT_TOKEN (MAINTAINING.md): the workflow's own token cannot start the PR's CI
+      - name: Token
+        id: token
+        env:
+          TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::RELEASE_BOT_TOKEN is not set (MAINTAINING.md): core is not updated"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.skip != '1'
+        with:
+          ref: main
+          token: ${{ secrets.RELEASE_BOT_TOKEN }}
+      - name: Update core
+        if: steps.token.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
+        run: |
+          git config user.name "harmony-ng-linux core update"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tools/core-update.sh

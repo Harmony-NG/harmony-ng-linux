@@ -105,9 +105,35 @@ jobs:
         with:
           name: harmony-ng-linux-${{ matrix.arch }}
           path: harmony-ng-linux-${{ matrix.arch }}.tar.gz
+          # only for this run's image and release jobs: kept briefly, not to fill Actions storage
+          retention-days: 3
 
   # a tag: publish the three packages, get.sh (pointing at this repository) and sha256sums.txt as a
   # GitHub release. The one-line install takes the latest release.
+  # main: when core/ has just moved to a core release that has no release here yet (a merged core
+  # update), tag v<core>-1. The tag's own CI run then builds, tests and publishes it.
+  auto-release:
+    needs: build-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Token
+        id: token
+        env:
+          TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::RELEASE_BOT_TOKEN is not set (MAINTAINING.md): no release is tagged"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.skip != '1'
+        with:
+          token: ${{ secrets.RELEASE_BOT_TOKEN }}
+      - name: Tag a release for a new core
+        if: steps.token.outputs.skip != '1'
+        run: tools/auto-release.sh new-core
+
   # a tag: the Raspberry Pi image (Raspberry Pi OS Lite with harmony-ng) and its Imager list
   image:
     needs: build-test
@@ -130,6 +156,7 @@ jobs:
             pi/harmony-ng-linux-pi-arm64.img.xz
             pi/rpi-imager.json
           compression-level: 0
+          retention-days: 1
 
   release:
     needs: [build-test, image]
@@ -169,3 +196,8 @@ jobs:
             dist/harmony-ng-linux-pi-arm64.img.xz dist/rpi-imager.json \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "harmony-ng-linux $GITHUB_REF_NAME" \
             --notes-file notes.md --generate-notes
+      # Pi images (about 600 MB each) stay on the newest 3 releases only
+      - name: Prune old Pi images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/prune-images.sh 3

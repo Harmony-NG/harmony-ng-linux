@@ -1,0 +1,29 @@
+name: Release
+
+# The button for a release of this project on the same core (Actions, Release, Run workflow): tags
+# main as the next revision (v4.0.1-2 after v4.0.1-1); CI then builds, tests and publishes it.
+# A new core is released by itself (core update, then CI on main): this is for changes made here.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Token
+        env:
+          TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
+        run: |
+          [ -n "$TOKEN" ] || { echo "::error::RELEASE_BOT_TOKEN is not set (MAINTAINING.md): a tag pushed without it does not start CI"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.RELEASE_BOT_TOKEN }}
+      - name: Tag the next release
+        run: tools/auto-release.sh next

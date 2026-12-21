@@ -1,6 +1,51 @@
 # Maintaining harmony-ng-linux
 
-How releases are made is in the [README](README.md#releases). This page covers what is not in there.
+How releases are made is in the [README](README.md#updating-core-and-releases). This page covers what is not in there.
+
+## Automatic releases
+
+| What | When | Script |
+| --- | --- | --- |
+| Check for a newer core release | every 6 hours (`core-update.yml`; also Actions → core update → Run) | `tools/core-update.sh` |
+| Update PR `core: vX.Y.Z` | patch or minor: merges itself once the 3 required checks pass. Major: label `needs-review`, a maintainer merges | same |
+| Release `v<core>-1` | CI on `main`, when `core/` is on a core release with no release here yet | `tools/auto-release.sh new-core` |
+| Release `v<core>-N+1` | Actions → Release → Run workflow (`release.yml`), for changes made here | `tools/auto-release.sh next` |
+| Build and publish | the tag's CI run: packages, Pi image, `rpi-imager.json`, `sha256sums.txt` | `ci.yml`, `image/release-image.sh` |
+| Prune | after each release: Pi images stay on the newest 3 releases only | `tools/prune-images.sh` |
+
+- **Failures:**
+  - If an update PR fails CI, it stays open and GitHub emails the failure.
+  - A newer core release closes it as superseded and opens a new one.
+  - A failing release tag publishes nothing; fix it on `main`, then use the Release button.
+- **Each script has a dry run.** `--dry-run` shows what it would do and changes nothing (it needs
+  `gh` signed in): `tools/core-update.sh --dry-run`, `tools/auto-release.sh new-core --dry-run`,
+  `tools/prune-images.sh 3 --dry-run`.
+- **Storage:** release files don't count against any GitHub storage quota; only each file's 2 GB limit
+  applies, and the image is about 600 MB. Workflow artifacts are only used to pass builds between
+  jobs, so they are kept for 3 days (the image for 1).
+- **GitHub pauses scheduled workflows** in a public repository after 60 days with no activity, and
+  emails a warning first. A core update counts as activity. If it is paused, use Actions → core
+  update → Enable workflow.
+
+### The release token (one time)
+
+GitHub doesn't let a workflow's own token start other workflows. So a PR it opens would never get its
+CI, and a tag it pushes would never be released. The automation uses a token in the repository
+secret `RELEASE_BOT_TOKEN`. Without the secret, the workflows only warn and do nothing.
+
+1. Make a fine-grained personal access token (Settings → Developer settings → Personal access tokens
+   → Fine-grained tokens → Generate new token):
+   - repository access: only `harmony-ng-linux`;
+   - permissions: Contents read and write, Pull requests read and write;
+   - expiration: up to a year.
+2. Save it in the repository: Settings → Secrets and variables → Actions → New repository secret,
+   named `RELEASE_BOT_TOKEN`.
+3. Turn on Settings → General → Pull Requests → **Allow auto-merge**.
+4. Before the token expires, make a new one and replace the secret. GitHub emails a reminder.
+
+After the move into the organization, replace the personal token with a Harmony-NG GitHub App, so
+that nothing depends on one person's account. In the workflows, an `actions/create-github-app-token`
+step then produces the token.
 
 ## Where the project's address is written
 
@@ -40,9 +85,11 @@ Most of the project does not write down its own address:
      `build-test (armhf)` and `build-test (x86_64)`; no bypass);
    - auto-delete of head branches;
    - Actions enabled, and Actions approval for pull requests from forks.
-4. **Make a release** (the next `-N` on the same core). Its `get.sh` and packages name the new
+4. **Replace `RELEASE_BOT_TOKEN`** with an organization GitHub App (see above), and check that the
+   secret is still there.
+5. **Make a release** (the next `-N` on the same core). Its `get.sh` and packages name the new
    address.
-5. **Update local checkouts:**
+6. **Update local checkouts:**
    `git remote set-url origin https://github.com/Harmony-NG/harmony-ng-linux.git`
 
 ## Online updates (PR #10, not merged yet)
