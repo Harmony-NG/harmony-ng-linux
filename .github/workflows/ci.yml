@@ -14,13 +14,22 @@ jobs:
             runner: ubuntu-24.04-arm
           - arch: x86_64
             runner: ubuntu-24.04
+          # no 32-bit Arm runners: cross-compiled, tests under qemu
+          - arch: armhf
+            runner: ubuntu-24.04
+            cc: arm-linux-gnueabihf-gcc
+            run: qemu-arm -L /usr/arm-linux-gnueabihf
+            packages: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross libasan8-armhf-cross libubsan1-armhf-cross qemu-user
+    env:
+      CC: ${{ matrix.cc || 'gcc' }}
+      RUN: ${{ matrix.run }}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
       - name: Build tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential git file
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential git file ${{ matrix.packages }}
       - name: Unit tests
         run: tests/run.sh
       - name: Build
@@ -28,7 +37,8 @@ jobs:
       - name: Check the binaries
         run: |
           file build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/lib/libbearssl.so.0
-          strings build/output/hub_daemon | grep -q linux-${{ matrix.arch == 'arm64' && 'arm64' || 'x86_64' }}
+          file build/output/hub_daemon | grep -q '${{ matrix.arch == 'armhf' && 'ELF 32-bit LSB.*ARM' || matrix.arch == 'arm64' && 'ELF 64-bit LSB.*aarch64' || 'ELF 64-bit LSB.*x86-64' }}'
+          strings build/output/hub_daemon | grep -q linux-${{ matrix.arch }}
       - name: Package
         run: |
           mkdir -p dist/harmony-ng-linux

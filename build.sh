@@ -16,6 +16,23 @@ CORE="$HERE/core"
 grep -q 'HOST_OUT' "$CORE/build/compile_all.sh" || {
   echo "core/ has no host build target (compile_all.sh host): update the submodule." >&2; exit 1; }
 
+# A 32-bit target (armhf) gets 64-bit time_t and file offsets, as Debian 13 and Ubuntu 24.04 compilers
+# already do; an older one (Raspberry Pi OS 12) does not, and its time_t ends in 2038. compile_all.sh
+# takes no CFLAGS for every program, so a wrapper compiler adds them.
+CC=${CC:-gcc}
+if [ "$(printf '__SIZEOF_POINTER__ _TIME_BITS\n' | "$CC" -E -P -x c - 2>/dev/null | tr -d ' ')" = 4_TIME_BITS ]; then
+  mkdir -p "$HERE/build"
+  _real=$(command -v "$CC")
+  printf '#!/bin/sh\nexec "%s" -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 "$@"\n' "$_real" > "$HERE/build/cc-time64-gcc"
+  chmod +x "$HERE/build/cc-time64-gcc"
+  # core finds strip and readelf next to the compiler by name
+  case "$_real" in *gcc) _pre=${_real%gcc} ;; *) _pre= ;; esac
+  for _t in strip readelf; do ln -sf "$(command -v "$_pre$_t")" "$HERE/build/cc-time64-$_t"; done
+  echo "[-] $CC: 32-bit without 64-bit time_t by default: adding -D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64"
+  CC="$HERE/build/cc-time64-gcc"
+fi
+export CC
+
 IR_SRC="$HERE/src/ir_lirc.c" \
 HOST_OUT="$HERE/build/output" \
 EXTRA_CFLAGS="-DHARMONY_PLATFORM_OVERRIDE=\"$HERE/src/platform_linux.h\"" \

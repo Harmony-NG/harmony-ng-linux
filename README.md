@@ -1,13 +1,13 @@
 # harmony-ng-linux
 
 Run [harmony-ng](https://github.com/iranl/harmony-ng) on a Linux system with systemd instead of a
-Logitech Harmony Hub: a Raspberry Pi with Raspberry Pi OS (64-bit) or Debian, or any Linux host whose
-kernel drives an IR LED and receiver. Activities, devices, IR, Bluetooth (remotes and Bluetooth HID
-output), plugins, MQTT, Home Assistant and the web UI are harmony-ng's own. Harmony RF remotes are not
-supported: a Pi has no CC2544 radio.
+Logitech Harmony Hub: a Raspberry Pi with Raspberry Pi OS or Debian (64-bit, or 32-bit on an ARMv7
+CPU or newer), or any Linux host whose kernel drives an IR LED and receiver. Activities, devices, IR,
+Bluetooth (remotes and Bluetooth HID output), plugins, MQTT, Home Assistant and the web UI are
+harmony-ng's own. Harmony RF remotes are not supported: a Pi has no CC2544 radio.
 
-**Work in progress.** Builds and tests run on arm64 and x86_64, in containers, with the kernel's
-`rc-loopback` IR device and BlueZ's virtual Bluetooth controllers. The first hardware tests are on a
+**Work in progress.** Builds and tests run on arm64, armhf (under qemu) and x86_64, in containers,
+with the kernel's `rc-loopback` IR device and BlueZ's virtual Bluetooth controllers. The first hardware tests are on a
 Raspberry Pi 3A+.
 
 ## How it fits with harmony-ng
@@ -58,13 +58,15 @@ git clone --recurse-submodules https://github.com/dwglazer/harmony-ng-linux.git
 cd harmony-ng-linux
 ./build.sh                                # host gcc
 CC=aarch64-linux-gnu-gcc ./build.sh       # cross compiler
+CC=arm-linux-gnueabihf-gcc ./build.sh     # 32-bit Arm (armhf, ARMv7 and newer)
 tests/run.sh                              # unit tests (ASan, UBSan)
 ```
 
 The output is in `build/output`: `hub_daemon`, `hub_fetch`, `hub_btstack`, `lib/libbearssl.so.0` and
 `CORE_VERSION` (core's tag, for the web UI download).
-A Pi 3A+ has 512 MB of RAM: building on another machine is quicker. CI builds arm64 and x86_64
-packages on every push.
+A Pi 3A+ has 512 MB of RAM: building on another machine is quicker. CI builds arm64, armhf and x86_64
+packages on every push. A 32-bit build always gets a 64-bit `time_t` (it works past 2038): `build.sh`
+adds `-D_TIME_BITS=64` when the compiler does not default to it.
 
 The web UI is harmony-ng's, the same for every platform: `harmony-webui-<version>.tar.gz` from the
 [harmony-ng release](https://github.com/Harmony-NG/harmony-ng/releases) that matches `core/`.
