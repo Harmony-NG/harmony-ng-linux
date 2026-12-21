@@ -196,33 +196,26 @@ controllers cannot take. A USB dongle with a CSR8510 chip (USB ID `0a12:0001`, f
 UB400) can: choose it as above. Tested on an S905X3 box with a UB400 as `hci1`. That needs a ps5-wake
 newer than 1.2.0.
 
-## Updating core
+## Updating core and releases
 
-`core/` follows harmony-ng. To move to a newer core:
+Both happen by themselves; [MAINTAINING.md](MAINTAINING.md#automatic-releases) has the details.
 
-```sh
-git -C core fetch && git -C core checkout <tag or commit>
-./build.sh && tests/run.sh
-git commit -am "core: <tag>"
-```
-
-## Releases
+- **A new core release:** every 6 hours a workflow checks harmony-ng's releases. For a newer one it
+  opens a PR moving `core/` to it. A patch or minor release (4.0.x, 4.x) merges itself once CI
+  passes; a major release (5.0.0) waits for a maintainer. Once it is merged, CI publishes the
+  release `v<core>-1`.
+- **A change made here:** Actions → Release → Run workflow tags the next revision on the same core
+  (`v4.0.1-2` after `v4.0.1-1`).
 
 A release is core's version and this project's revision of it: `v4.0.1-1` is the first release on
 harmony-ng v4.0.1, `v4.0.1-2` the next one on the same core, and a newer core starts again at `-1`.
-Pushing such a tag on `main` makes CI build and test the three packages. If they pass, it publishes
-them as a GitHub release with `get.sh`, the Raspberry Pi image, its `rpi-imager.json` and
-`sha256sums.txt`. That release becomes the latest one: the one `get.sh` and Imager install. A tag that does not match `core/` (`v4.0.2-1` while core is v4.0.1)
-fails before anything is published.
-
-```sh
-git switch main && git pull
-git tag v4.0.1-1 && git push origin v4.0.1-1
-```
+For each such tag, CI builds and tests the three packages. If they pass, it publishes them as a GitHub
+release with `get.sh`, the Raspberry Pi image, its `rpi-imager.json` and `sha256sums.txt`. That
+release becomes the latest one: the one `get.sh` and Imager install. A tag that does not match
+`core/` (`v4.0.2-1` while core is v4.0.1) fails before anything is published.
 
 Each package records its release in `RELEASE` and the repository it was built in in `REPOSITORY`;
-install.sh copies `RELEASE` to `/data/harmony/RELEASE`. See [MAINTAINING.md](MAINTAINING.md) for moving
-the repository.
+install.sh copies `RELEASE` to `/data/harmony/RELEASE`.
 
 ## License
 
