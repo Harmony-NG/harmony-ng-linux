@@ -8,7 +8,7 @@ harmony-ng's own. Harmony RF remotes are not supported: a Pi has no CC2544 radio
 
 **Work in progress.** Builds and tests run on arm64, armhf (under qemu) and x86_64, in containers,
 with the kernel's `rc-loopback` IR device and BlueZ's virtual Bluetooth controllers. The first hardware tests are on a
-Raspberry Pi 3A+.
+Raspberry Pi 3A+, in a 3D-printed case: [3d-prints](3d-prints/).
 
 A possible future RISC-V Linux target, the ESP32-S31, is tracked in
 [discussion #7](https://github.com/dwglazer/harmony-ng-linux/discussions/7), for when boards and
@@ -130,6 +130,14 @@ dtparam=audio=off                 # GPIO18's PWM is shared with the analog audio
 The transmitter and the receiver are found by what they can do. With more than one, name them:
 `HARMONY_LIRC_TX=/dev/lirc0,/dev/lirc2` (in IR port order) and `HARMONY_LIRC_RX=/dev/lirc1` in
 `hub_daemon.service` (`Environment=`).
+
+## Raspberry Pi 3A+ case
+
+[3d-prints](3d-prints/) has a 3D-printable case for a Pi 3A+, as `.3mf` and `.stl`, printed with no
+supports. Four versions hold the IR LED and the receiver wired as above in brackets in the lid; they
+differ in height (64.5 or 40.5 mm) and in which ports are open. A fifth, 28.5 mm high, has no IR
+brackets, for a USB IR device (below) or no IR. Its README lists the parts, which lid goes with
+which base, and the screws.
 
 ## Boards without GPIO: USB and built-in IR
 
