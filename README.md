@@ -92,6 +92,30 @@ release's `sha256sums.txt` and runs the package's `install/install.sh`, describe
 stay. `HARMONY_LINUX_VERSION=v4.0.1-1` (before `sh`: `| sudo HARMONY_LINUX_VERSION=v4.0.1-1 sh`) takes
 that release; options for install.sh go after `sh -s --` (`| sudo sh -s -- --no-start`).
 
+### Raspberry Pi image
+
+Each release also has a ready image: Raspberry Pi OS Lite (64-bit) with harmony-ng in it, for a Pi
+3, 4, 5 or Zero 2 W. In [Raspberry Pi Imager](https://www.raspberrypi.com/software/) open App Options
+and set the Content Repository to
+
+```
+https://github.com/dwglazer/harmony-ng-linux/releases/latest/download/rpi-imager.json
+```
+
+then choose "harmony-ng" as the operating system. Imager asks for the Wi-Fi network, user and hostname
+as usual (the image's own hostname is `harmony`); on the first boot the image adds that Wi-Fi network
+to NetworkManager itself, so a Pi without Ethernet (a 3A+) joins it. On the first boot the image installs harmony-ng
+from itself, with no download, and the web UI answers at `http://<hostname>.local:8089/` once the
+Pi is on the network. The image's `config.txt` already has the IR overlays below (IR LED on GPIO18,
+receiver on GPIO17, analog audio off): remove them for a USB IR device. Updates then work as on any
+board: run the `get.sh` line above.
+
+The image is `harmony-ng-linux-pi-arm64.img.xz` on the release page, for any other card writer.
+Imager's "Use custom" writes it too, but (Imager 2.1) without asking for Wi-Fi, user or SSH: use the
+Content Repository above. It is made by `image/release-image.sh` from the release's arm64 package and
+the Raspberry Pi OS Lite image that Raspberry Pi's Imager offers that day (`image/build-image.sh`
+lists what it changes). A 32-bit Pi (Pi 2) uses `get.sh` on Raspberry Pi OS Lite (32-bit).
+
 From a release package you downloaded yourself, or a checkout after `./build.sh`, on the board:
 
 ```sh
@@ -187,8 +211,8 @@ git commit -am "core: <tag>"
 A release is core's version and this project's revision of it: `v4.0.1-1` is the first release on
 harmony-ng v4.0.1, `v4.0.1-2` the next one on the same core, and a newer core starts again at `-1`.
 Pushing such a tag on `main` makes CI build and test the three packages. If they pass, it publishes
-them as a GitHub release with `get.sh` and `sha256sums.txt`; the release then becomes the latest one,
-the one that `get.sh` installs. A tag that does not match `core/` (`v4.0.2-1` while core is v4.0.1)
+them as a GitHub release with `get.sh`, the Raspberry Pi image, its `rpi-imager.json` and
+`sha256sums.txt`. That release becomes the latest one: the one `get.sh` and Imager install. A tag that does not match `core/` (`v4.0.2-1` while core is v4.0.1)
 fails before anything is published.
 
 ```sh

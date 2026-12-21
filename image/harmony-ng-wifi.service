@@ -1,0 +1,17 @@
+[Unit]
+# The Wi-Fi network Raspberry Pi Imager wrote to the card, as a NetworkManager connection: see
+# /usr/local/lib/harmony-ng-linux/harmony-ng-wifi.py. Runs after cloud-init has read the card, until
+# every network is in place.
+Description=harmony-ng: Wi-Fi from Raspberry Pi Imager
+ConditionPathExists=/boot/firmware/network-config
+ConditionPathExists=!/var/lib/harmony-ng-linux/wifi-from-imager.done
+Wants=NetworkManager.service
+After=NetworkManager.service cloud-init-local.service cloud-init-network.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/harmony-ng-linux/harmony-ng-wifi.py
+StandardOutput=journal+console
+
+[Install]
+WantedBy=multi-user.target

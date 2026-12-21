@@ -3,6 +3,8 @@ name: CI
 on:
   push:
   pull_request:
+  # by hand (Actions, Run workflow): also builds the Raspberry Pi image, without publishing anything
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -41,7 +43,7 @@ jobs:
             echo "deb http://deb.debian.org/debian bookworm-backports main" > /etc/apt/sources.list.d/backports.list
           fi
           apt-get update
-          apt-get install -y --no-install-recommends build-essential git file ca-certificates binutils curl ${{ matrix.packages }}
+          apt-get install -y --no-install-recommends build-essential git file ca-certificates binutils curl python3 python3-yaml ${{ matrix.packages }}
           if [ -n "${{ matrix.backports }}" ]; then
             apt-get install -y --no-install-recommends -t bookworm-backports ${{ matrix.backports }}
           fi
@@ -106,8 +108,31 @@ jobs:
 
   # a tag: publish the three packages, get.sh (pointing at this repository) and sha256sums.txt as a
   # GitHub release. The one-line install takes the latest release.
-  release:
+  # a tag: the Raspberry Pi image (Raspberry Pi OS Lite with harmony-ng) and its Imager list
+  image:
     needs: build-test
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: harmony-ng-linux-arm64
+          path: dist
+      - name: Image tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fdisk e2fsprogs xz-utils
+      - name: Build the image
+        run: image/release-image.sh dist/harmony-ng-linux-arm64.tar.gz "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" pi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harmony-ng-linux-pi
+          path: |
+            pi/harmony-ng-linux-pi-arm64.img.xz
+            pi/rpi-imager.json
+          compression-level: 0
+
+  release:
+    needs: [build-test, image]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     permissions:
@@ -134,7 +159,13 @@ jobs:
           \`\`\`sh
           curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/latest/download/get.sh | sudo sh
           \`\`\`
+
+          Or a ready Raspberry Pi (3, 4, 5, Zero 2 W) image: in Raspberry Pi Imager, open App Options,
+          set the Content Repository to
+          \`https://github.com/$GITHUB_REPOSITORY/releases/latest/download/rpi-imager.json\`,
+          and choose "harmony-ng". Imager still asks for Wi-Fi, user and hostname.
           EOF
           gh release create "$GITHUB_REF_NAME" dist/harmony-ng-linux-*.tar.gz dist/get.sh dist/sha256sums.txt \
+            dist/harmony-ng-linux-pi-arm64.img.xz dist/rpi-imager.json \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "harmony-ng-linux $GITHUB_REF_NAME" \
             --notes-file notes.md --generate-notes
