@@ -3,7 +3,15 @@
 #   tests/test_ir_lirc.c        the LIRC IR backend through FIFOs
 #   tests/test_platform_linux.c the platform answers
 # and that every file descriptor src/ opens is close-on-exec (plugins are children of hub_daemon).
+#
+#   tests/run.sh                                                   # host gcc
+#   CC=arm-linux-gnueabihf-gcc RUN="qemu-arm -L /usr/arm-linux-gnueabihf" tests/run.sh
+#
+# RUN runs the tests for another CPU (an emulator); LeakSanitizer cannot run under one, so it is off.
 set -eu
+CC=${CC:-gcc}
+RUN=${RUN:-}
+[ -z "$RUN" ] || export ASAN_OPTIONS="detect_leaks=0${ASAN_OPTIONS:+:$ASAN_OPTIONS}"
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 OUT="$HERE/build/tests"
 mkdir -p "$OUT"
@@ -12,11 +20,11 @@ CORE_INC="$HERE/core/payload/source"
 CFLAGS="-Wall -Wextra -Werror -Werror=implicit-function-declaration -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all"
 fail=0
 
-gcc $CFLAGS -pthread -I"$CORE_INC" -o "$OUT/test_ir_lirc" "$HERE/tests/test_ir_lirc.c" "$HERE/src/ir_lirc.c"
-"$OUT/test_ir_lirc" || fail=1
+$CC $CFLAGS -pthread -I"$CORE_INC" -o "$OUT/test_ir_lirc" "$HERE/tests/test_ir_lirc.c" "$HERE/src/ir_lirc.c"
+$RUN "$OUT/test_ir_lirc" || fail=1
 
-gcc $CFLAGS -I"$HERE/src" -o "$OUT/test_platform_linux" "$HERE/tests/test_platform_linux.c"
-"$OUT/test_platform_linux" || fail=1
+$CC $CFLAGS -I"$HERE/src" -o "$OUT/test_platform_linux" "$HERE/tests/test_platform_linux.c"
+$RUN "$OUT/test_platform_linux" || fail=1
 
 # open(), socket(), pipe() without O_CLOEXEC / SOCK_CLOEXEC / pipe2(..., O_CLOEXEC)
 leaks=$(grep -nE '\b(open|socket|pipe)\(' "$HERE"/src/*.c | grep -v CLOEXEC || true)

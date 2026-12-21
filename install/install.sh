@@ -62,7 +62,8 @@ done
 _mach=$(od -An -tu2 -j18 -N2 "$FROM/hub_daemon" | tr -d ' ')
 case "$(uname -m)" in
   aarch64|arm64) _want=183 ;;
-  armv6l|armv7l|armhf) _want=40 ;;
+  armv6l|armv5*) echo "$(uname -m) is not supported: the armhf build needs an ARMv7 CPU or newer." >&2; exit 1 ;;
+  armv7l|armv8l|armhf) _want=40 ;;
   x86_64) _want=62 ;;
   *) _want="$_mach" ;;
 esac
