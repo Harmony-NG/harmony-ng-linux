@@ -6,6 +6,7 @@ on:
 
 jobs:
   build-test:
+    name: build-test (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
