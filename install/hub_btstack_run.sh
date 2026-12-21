@@ -3,8 +3,22 @@
 # - while Bluetooth is off in the web UI (bt_disabled.conf: hub_daemon then kills hub_btstack and
 #   systemd starts this again),
 # - while a tool holds /tmp/hub_btstack.lock (at most 120 s, as init.sh on the Hub),
-# - for hci0, which hciuart brings up late at boot (at most 60 s: then hub_btstack starts anyway
-#   and logs that it found no controller).
+# - for the selected HCI adapter (default hci0, overridable via /data/harmony/bt_hci_dev.conf
+#   or BT_HCI_DEV env var), which hciuart or USB brings up late at boot (at most 60 s: then
+#   hub_btstack starts anyway and logs that it found no controller).
+_raw="${BT_HCI_DEV:-}"
+if [ -s /data/harmony/bt_hci_dev.conf ]; then
+  _raw=$(tr -d ' \t\r\n' < /data/harmony/bt_hci_dev.conf)
+fi
+_hci_dev=hci0
+if [ -n "$_raw" ]; then
+  case "$_raw" in
+    hci[0-9]|hci1[0-5]) _hci_dev=$_raw ;;
+    [0-9]|1[0-5]) _hci_dev="hci$_raw" ;;
+    *) echo "ignoring invalid HCI device '$_raw', using hci0" ;;
+  esac
+fi
+export BT_HCI_DEV="$_hci_dev"
 _lock=0
 _hci=0
 while :; do
@@ -22,13 +36,13 @@ while :; do
     sleep 5
     continue
   fi
-  [ -e /sys/class/bluetooth/hci0 ] && break
-  [ "$_hci" -ge 60 ] && { echo "no hci0 after 60 s, starting hub_btstack anyway"; break; }
+  [ -e "/sys/class/bluetooth/$_hci_dev" ] && break
+  [ "$_hci" -ge 60 ] && { echo "no $_hci_dev after 60 s, starting hub_btstack anyway"; break; }
   sleep 1
   _hci=$((_hci + 1))
 done
 # Raspberry Pi OS keeps Bluetooth soft-blocked (rfkill) until BlueZ unblocks it; BlueZ is off
-# here, so unblock it ourselves or binding hci0 fails with ERFKILL
+# here, so unblock it ourselves or binding the HCI adapter fails with ERFKILL
 for _r in /sys/class/rfkill/rfkill*; do
   [ "$(cat "$_r/type" 2>/dev/null)" = bluetooth ] && echo 0 > "$_r/soft" 2>/dev/null
 done

@@ -16,7 +16,7 @@
 #
 # Layout as on the Hub, so that every path in hub_daemon holds: programs in /data/harmony/bin,
 # BearSSL in /data/harmony/lib, settings in /data/harmony, the web UI in /cache/www (linked from
-# /data/harmony/www). BlueZ's bluetoothd is stopped and disabled: hub_btstack takes hci0 itself.
+# /data/harmony/www). BlueZ's bluetoothd is stopped and disabled: hub_btstack takes the HCI adapter itself.
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
