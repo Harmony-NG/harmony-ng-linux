@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build-test:
     name: build-test (${{ matrix.arch }})
@@ -38,7 +41,7 @@ jobs:
             echo "deb http://deb.debian.org/debian bookworm-backports main" > /etc/apt/sources.list.d/backports.list
           fi
           apt-get update
-          apt-get install -y --no-install-recommends build-essential git file ca-certificates binutils ${{ matrix.packages }}
+          apt-get install -y --no-install-recommends build-essential git file ca-certificates binutils curl ${{ matrix.packages }}
           if [ -n "${{ matrix.backports }}" ]; then
             apt-get install -y --no-install-recommends -t bookworm-backports ${{ matrix.backports }}
           fi
@@ -76,12 +79,62 @@ jobs:
             build/output/lib/libbearssl.so.0 | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -uV | tail -1)
           echo "newest glibc symbol: $need"
           [ "$(printf '%s\nGLIBC_2.36\n' "$need" | sort -V | tail -1)" = GLIBC_2.36 ]
+      # a release tag is core's tag and this project's revision of it: v4.0.1-1, v4.0.1-2, ...
+      - name: Release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          core=$(cat build/output/CORE_VERSION)
+          rev=${GITHUB_REF_NAME#"$core"-}
+          case "$GITHUB_REF_NAME:$rev" in
+            "$core"-*:[1-9]|"$core"-*:[1-9]*[0-9]) ;;
+            *) echo "::error::tag $GITHUB_REF_NAME is not <core's tag>-<revision> (core is $core): for example $core-1"; exit 1 ;;
+          esac
+          case "$rev" in *[!0-9]*) echo "::error::revision '$rev' of $GITHUB_REF_NAME is not a number"; exit 1 ;; esac
+          echo "release $GITHUB_REF_NAME: core $core, revision $rev"
       - name: Package
         run: |
           mkdir -p dist/harmony-ng-linux
           cp -R build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/CORE_VERSION build/output/lib install dist/harmony-ng-linux/
+          # where the package comes from (the repository it was built in) and, from a tag, its release
+          echo "$GITHUB_REPOSITORY" > dist/harmony-ng-linux/REPOSITORY
+          case "$GITHUB_REF" in refs/tags/*) echo "$GITHUB_REF_NAME" > dist/harmony-ng-linux/RELEASE ;; esac
           tar -czf harmony-ng-linux-${{ matrix.arch }}.tar.gz -C dist harmony-ng-linux
       - uses: actions/upload-artifact@v4
         with:
           name: harmony-ng-linux-${{ matrix.arch }}
           path: harmony-ng-linux-${{ matrix.arch }}.tar.gz
+
+  # a tag: publish the three packages, get.sh (pointing at this repository) and sha256sums.txt as a
+  # GitHub release. The one-line install takes the latest release.
+  release:
+    needs: build-test
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: harmony-ng-linux-*
+          merge-multiple: true
+          path: dist
+      - name: get.sh and sha256sums.txt
+        run: sh tools/release-assets.sh dist "$GITHUB_REPOSITORY"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          core=$(tar -xzOf dist/harmony-ng-linux-x86_64.tar.gz harmony-ng-linux/CORE_VERSION)
+          cat > notes.md <<EOF
+          harmony-ng [$core](https://github.com/Harmony-NG/harmony-ng/releases/tag/$core) for Linux (arm64, armhf, x86_64).
+
+          Install or update, on the board:
+
+          \`\`\`sh
+          curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/latest/download/get.sh | sudo sh
+          \`\`\`
+          EOF
+          gh release create "$GITHUB_REF_NAME" dist/harmony-ng-linux-*.tar.gz dist/get.sh dist/sha256sums.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "harmony-ng-linux $GITHUB_REF_NAME" \
+            --notes-file notes.md --generate-notes

@@ -49,7 +49,8 @@ if [ "$UNINSTALL" = 1 ]; then
   done
   systemctl daemon-reload
   rm -f /data/harmony/bin/hub_daemon /data/harmony/bin/hub_btstack /data/harmony/bin/hub_fetch \
-        /data/harmony/bin/hub_btstack_run.sh /data/harmony/bin/safe_reboot.sh /data/harmony/lib/libbearssl.so.0
+        /data/harmony/bin/hub_btstack_run.sh /data/harmony/bin/safe_reboot.sh /data/harmony/lib/libbearssl.so.0 \
+        /data/harmony/RELEASE
   echo "Removed. Settings stay in /data/harmony; the web UI in /cache/www."
   echo "To use BlueZ again: systemctl enable --now bluetooth"
   exit 0
@@ -116,6 +117,13 @@ mkdir -p /data/harmony/bin /data/harmony/lib /data/harmony/config /data/harmony/
 install -m 755 "$FROM/hub_daemon" "$FROM/hub_btstack" "$FROM/hub_fetch" /data/harmony/bin/
 install -m 644 "$FROM/lib/libbearssl.so.0" /data/harmony/lib/
 install -m 755 "$HERE/hub_btstack_run.sh" "$HERE/safe_reboot.sh" /data/harmony/bin/
+# the harmony-ng-linux release (v4.0.1-1: core's version and this project's revision of it), as a
+# release package names it; a build from a checkout has none
+if [ -f "$FROM/RELEASE" ]; then
+  install -m 644 "$FROM/RELEASE" /data/harmony/RELEASE
+else
+  rm -f /data/harmony/RELEASE
+fi
 
 if [ -n "$WWW" ]; then
   if [ -d "$WWW" ]; then
@@ -136,6 +144,7 @@ ln -sfn /cache/www /data/harmony/www
 
 install -m 644 "$HERE/hub_daemon.service" "$HERE/hub_btstack.service" /etc/systemd/system/
 systemctl daemon-reload
+_rel=$(cat /data/harmony/RELEASE 2>/dev/null || true)
 if systemctl is-enabled bluetooth.service >/dev/null 2>&1 || systemctl is-active bluetooth.service >/dev/null 2>&1; then
   echo "Stopping and disabling bluetooth.service (BlueZ): hub_btstack uses the controller itself."
   systemctl disable --now bluetooth.service 2>/dev/null || true
@@ -143,7 +152,7 @@ fi
 systemctl enable $UNITS >/dev/null 2>&1
 if [ "$START" = 1 ]; then
   systemctl start $UNITS
-  echo "Started. Web UI and API: http://$(hostname).local:8089/"
+  echo "Started${_rel:+ harmony-ng-linux $_rel}. Web UI and API: http://$(hostname).local:8089/"
 else
   echo "Installed and enabled; starts at the next boot (or: systemctl start $UNITS)."
 fi
