@@ -60,10 +60,8 @@ fi
 truncate -s +256M "$OUT"
 echo ', +' | sfdisk -q -N 2 --no-reread --no-tell-kernel "$OUT"
 
-part() { # N: "start size" in bytes
-  sfdisk -d "$OUT" | awk -v p="$OUT$1" '$1 == p {
-    for (i = 2; i <= NF; i++) { gsub(",", "", $(i+1)); if ($i == "start=") s = $(i+1); if ($i == "size=") z = $(i+1) }
-    print s * 512, z * 512 }'
+part() { # N: "start size" of partition N, in bytes
+  partx -g -n "$1" -o START,SECTORS "$OUT" | { read -r _s _n && echo $((_s * 512)) $((_n * 512)); }
 }
 loop() { # N: a loop device on partition N
   set -- $(part "$1")

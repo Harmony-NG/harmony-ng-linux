@@ -121,11 +121,7 @@ jobs:
           path: dist
       - name: Image tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fdisk e2fsprogs xz-utils
-      - name: Debug
-        run: df -h; free -m; lsblk; systemctl is-active udisks2 || true
       - name: Build the image
-        env:
-          BUILD_IMAGE_TRACE: 1
         run: image/release-image.sh dist/harmony-ng-linux-arm64.tar.gz "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" pi
       - uses: actions/upload-artifact@v4
         with:
