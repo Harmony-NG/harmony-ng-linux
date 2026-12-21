@@ -1,6 +1,6 @@
 [Unit]
-Description=harmony-ng Bluetooth (BTstack on hci0)
-# hub_btstack takes hci0 for itself (HCI user channel): BlueZ's daemon must not hold it
+Description=harmony-ng Bluetooth (BTstack)
+# hub_btstack takes the HCI adapter for itself (HCI user channel): BlueZ's daemon must not hold it
 Conflicts=bluetooth.service
 After=hciuart.service bluetooth.service hub_daemon.service
 

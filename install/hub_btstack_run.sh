@@ -6,13 +6,16 @@
 # - for the selected HCI adapter (default hci0, overridable via /data/harmony/bt_hci_dev.conf
 #   or BT_HCI_DEV env var), which hciuart or USB brings up late at boot (at most 60 s: then
 #   hub_btstack starts anyway and logs that it found no controller).
-_hci_dev="${BT_HCI_DEV:-hci0}"
+_raw="${BT_HCI_DEV:-}"
 if [ -s /data/harmony/bt_hci_dev.conf ]; then
-  _v=$(tr -d ' \t\r\n' < /data/harmony/bt_hci_dev.conf)
-  case "$_v" in
-    hci[0-9]|hci1[0-5]) _hci_dev=$_v ;;
-    [0-9]|1[0-5]) _hci_dev="hci$_v" ;;
-    *) echo "ignoring invalid /data/harmony/bt_hci_dev.conf: $_v, using $_hci_dev" ;;
+  _raw=$(tr -d ' \t\r\n' < /data/harmony/bt_hci_dev.conf)
+fi
+_hci_dev=hci0
+if [ -n "$_raw" ]; then
+  case "$_raw" in
+    hci[0-9]|hci1[0-5]) _hci_dev=$_raw ;;
+    [0-9]|1[0-5]) _hci_dev="hci$_raw" ;;
+    *) echo "ignoring invalid HCI device '$_raw', using hci0" ;;
   esac
 fi
 export BT_HCI_DEV="$_hci_dev"
@@ -39,7 +42,7 @@ while :; do
   _hci=$((_hci + 1))
 done
 # Raspberry Pi OS keeps Bluetooth soft-blocked (rfkill) until BlueZ unblocks it; BlueZ is off
-# here, so unblock it ourselves or binding hci0 fails with ERFKILL
+# here, so unblock it ourselves or binding the HCI adapter fails with ERFKILL
 for _r in /sys/class/rfkill/rfkill*; do
   [ "$(cat "$_r/type" 2>/dev/null)" = bluetooth ] && echo 0 > "$_r/soft" 2>/dev/null
 done
