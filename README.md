@@ -39,8 +39,8 @@ Core keeps no Linux-specific code; changes core needs go there as pull requests.
 | Reboot | `safe_reboot.sh` | `systemctl reboot` |
 | hub_id | mfg partition (else the ath0 MAC) | the Wi-Fi adapter's MAC (else the default route's adapter) |
 | IR | `/dev/i2s` | the kernel's LIRC devices (`/dev/lirc*`) |
-| Bluetooth | CSR8811 over BCSP | the board's controller as `hci0`, over the HCI user channel |
-| Plugins | all | the plugin store's `linux-arm64`, `linux-armhf` and `linux-x86_64` builds, and `"platform": "any"` ones. `ps5-wake`'s cold wake needs the Hub's CSR8811 and is skipped |
+| Bluetooth | CSR8811 over BCSP | a controller (`hci0`, or another: [Bluetooth adapter](#bluetooth-adapter)) over the HCI user channel |
+| Plugins | all | the plugin store's `linux-arm64`, `linux-armhf` and `linux-x86_64` builds, and `"platform": "any"` ones. `ps5-wake`'s cold wake needs a CSR Bluetooth controller ([below](#bluetooth-adapter)) |
 
 `GET /api/system-info` reports `"platform": "linux"`. The reporting routes (`/api/network-status`,
 `/api/update-status`, `GET /api/usb-storage`) still answer.
@@ -93,12 +93,13 @@ into `/cache/www`, and two services:
 
 - `hub_daemon.service`: the web UI and the API on port 8089 (`http://<hostname>.local:8089/`)
 - `hub_btstack.service`: Bluetooth. It stops and disables BlueZ's `bluetooth.service`: hub_btstack
-  uses the controller (`hci0`) itself. The web UI's Bluetooth switch still works (the service waits
-  while Bluetooth is off). `install.sh --uninstall` removes both; then `systemctl enable --now bluetooth`
-  gives the controller back to BlueZ. Without BlueZ nothing else prepares the controller, so before
-  hub_btstack starts the service clears Bluetooth's rfkill soft block, and on a Raspberry Pi it writes
-  the Pi's own Bluetooth address once to `/data/harmony/bt_bd_addr.conf` (the controller otherwise
-  starts with a placeholder address every such Pi shares). Edit that file to use another address.
+  uses the controller (`hci0`, unless [another is chosen](#bluetooth-adapter)) itself. The web UI's
+  Bluetooth switch still works (the service waits while Bluetooth is off). `install.sh --uninstall`
+  removes both; then `systemctl enable --now bluetooth` gives the controller back to BlueZ.
+  Without BlueZ nothing else prepares the controller, so before hub_btstack starts the service
+  clears Bluetooth's rfkill soft block, and on a Raspberry Pi it writes the Pi's own Bluetooth
+  address once to `/data/harmony/bt_bd_addr.conf` (the controller otherwise starts with a
+  placeholder address every such Pi shares). Edit that file to use another address.
 
 It also installs `wget` when missing (plugin downloads use it). Settings stay in `/data/harmony` across
 installs and an uninstall. Logs: `journalctl -u hub_daemon -u hub_btstack`, and `/tmp/hub-btstack.log`.
@@ -127,8 +128,8 @@ has with `ls /dev/lirc*` and `ir-ctl -f -d /dev/lirc0` (from `v4l-utils`).
   ones) send and receive. Many have jacks for plug-in emitter cables: every emitter sends every code
   (harmony-ng's IR ports are `/dev/lirc` devices, not jacks), so place them where they reach.
 - A TV box often has an IR receiver for its own remote. On many boards its driver (for example
-  `meson-ir` on Amlogic boxes) gives a `/dev/lirc` receiver: harmony-ng can learn codes with it. It
-  cannot send.
+  `meson-ir` on Amlogic boxes) gives a `/dev/lirc` receiver: harmony-ng can learn codes with it,
+  with nothing to set up (tested on an S905X3 box). It cannot send.
 
 Name the devices with `HARMONY_LIRC_TX` and `HARMONY_LIRC_RX` as above when there is more than one.
 
@@ -136,6 +137,19 @@ Name the devices with `HARMONY_LIRC_TX` and `HARMONY_LIRC_RX` as above when ther
 
 A Pi 3, 3A+, 4 or 5 has Bluetooth on board. On a Pi 3 or 3A+ Wi-Fi and Bluetooth share one antenna:
 use 5 GHz Wi-Fi where you can.
+
+## Bluetooth adapter
+
+hub_btstack uses `hci0`. To use another controller, for example a USB dongle next to the board's
+own, put its name in `/data/harmony/bt_hci_dev.conf` (`hci1`, or just `1`) and restart
+`hub_btstack.service`. `Environment=BT_HCI_DEV=hci1` in `hub_btstack.service` works as well; the
+file wins when both are set. `hciconfig` or `ls /sys/class/bluetooth` lists the controllers.
+hub_btstack follows the setting from the core release after v4.0.1; until then it always takes `hci0`.
+
+Waking a PlayStation from off (`ps5-wake`) borrows the console's controller address, which most
+controllers cannot take. A USB dongle with a CSR8510 chip (USB ID `0a12:0001`, for example the TP-Link
+UB400) can: choose it as above. Tested on an S905X3 box with a UB400 as `hci1`. That needs a ps5-wake
+newer than 1.2.0.
 
 ## Updating core
 
