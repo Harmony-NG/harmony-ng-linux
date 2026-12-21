@@ -5,6 +5,8 @@
 #   tests/test_get.sh           the one-line install (install/get.sh, tools/release-assets.sh)
 #   tests/test_wifi.sh          the image's Wi-Fi from Imager (image/harmony-ng-wifi.py)
 #   tests/test_release_tools.sh the release automation's decisions (tools/release-lib.sh)
+#   tests/test_update.sh        online updates end to end: a release published by tools/ota-publish.sh,
+#                               installed by install/update.sh
 # and that every file descriptor src/ opens is close-on-exec (plugins are children of hub_daemon).
 #
 #   tests/run.sh                                                   # host gcc
@@ -33,6 +35,10 @@ $RUN "$OUT/test_ir_lirc" || fail=1
 
 $CC $CFLAGS -I"$HERE/src" -o "$OUT/test_platform_linux" "$HERE/tests/test_platform_linux.c"
 $RUN "$OUT/test_platform_linux" || fail=1
+# ... and a build with online updates (build.sh, when core takes them)
+$CC $CFLAGS -DHARMONY_LINUX_OTA=1 -DHARMONY_LINUX_REPO='"Example-Org/harmony-ng-linux"' -I"$HERE/src" \
+  -o "$OUT/test_platform_linux_ota" "$HERE/tests/test_platform_linux.c"
+$RUN "$OUT/test_platform_linux_ota" || fail=1
 
 # open(), socket(), pipe() without O_CLOEXEC / SOCK_CLOEXEC / pipe2(..., O_CLOEXEC)
 leaks=$(grep -nE '\b(open|socket|pipe)\(' "$HERE"/src/*.c | grep -v CLOEXEC || true)
@@ -43,6 +49,8 @@ sh "$HERE/tests/test_get.sh" || fail=1
 sh "$HERE/tests/test_wifi.sh" || fail=1
 # the release automation's decisions (tools/release-lib.sh)
 sh "$HERE/tests/test_release_tools.sh" || fail=1
+# online updates (tools/ota-publish.sh, install/update.sh), built with the host compiler (HOSTCC)
+sh "$HERE/tests/test_update.sh" || fail=1
 
 [ "$fail" = 0 ] && echo "[+] all tests passed" || echo "[-] tests FAILED"
 exit "$fail"

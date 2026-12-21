@@ -1,6 +1,7 @@
 /* src/platform_linux.h: the Wi-Fi interface found in a fake /sys/class/net, the routes that change
- * the network, the updates or a USB disk answering 501 while the ones that only report stay, and
- * every name core's platform.h needs. */
+ * the network, the kernel or a USB disk answering 501 while the ones that only report stay, the
+ * update routes (answering only with HARMONY_LINUX_OTA: tests/run.sh builds this test both ways),
+ * the update platform, source and release pages, and every name core's platform.h needs. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +30,11 @@ int main(void) {
     printf("[-] platform %s, plugins %s\n", PLATFORM_NAME, PLATFORM_PLUGIN_ABI);
     CHECK(PLATFORM_OS_MANAGED == 1, "the OS owns the network, clock and updates");
     CHECK(strncmp(PLATFORM_PLUGIN_ABI, "linux-", 6) == 0, "plugins must be built for Linux, not the Hub");
+    CHECK(strcmp(PLATFORM_OTA_PLATFORM, PLATFORM_PLUGIN_ABI) == 0, "updates are for this CPU's Linux build (%s)", PLATFORM_OTA_PLATFORM);
+    CHECK(strcmp(PLATFORM_OTA_DEFAULT_URL, "https://raw.githubusercontent.com/" HARMONY_LINUX_REPO "/ota/" PLATFORM_PLUGIN_ABI) == 0,
+          "the update source is this platform's folder of the ota branch (%s)", PLATFORM_OTA_DEFAULT_URL);
+    CHECK(strcmp(PLATFORM_OTA_RELEASES_URL, "https://github.com/" HARMONY_LINUX_REPO "/releases") == 0,
+          "the release pages are the repository's (%s)", PLATFORM_OTA_RELEASES_URL);
 
     CHECK(strcmp(iface(), "wlan0") == 0, "no adapter at all: wlan0");
     mk("docker0");    /* a bridge: no device link */
@@ -47,12 +53,18 @@ int main(void) {
         {"GET", "/api/wifi-scan"}, {"POST", "/api/wifi-test"}, {"POST", "/api/wifi-forget"},
         {"POST", "/api/wifi-country"}, {"POST", "/api/wifi-save"}, {"POST", "/wifi"},
         {"POST", "/api/ethernet-save"}, {"POST", "/ethernet"}, {"GET", "/api/kernel-packages"},
-        {"POST", "/api/kernel-packages"}, {"GET", "/api/update-check"}, {"POST", "/api/update-apply"},
-        {"POST", "/api/update-channel"}, {"GET", "/api/update-dev-builds"}, {"POST", "/api/usb-storage"},
+        {"POST", "/api/kernel-packages"}, {"GET", "/api/update-dev-builds"}, {"POST", "/api/usb-storage"},
     };
     int n_off = 0;
     for (size_t i = 0; i < sizeof(off) / sizeof(off[0]); i++) n_off += platform_route_unavailable(off[i][0], off[i][1]);
-    CHECK(n_off == (int)(sizeof(off) / sizeof(off[0])), "network, update and USB disk changes answer 501 (%d)", n_off);
+    CHECK(n_off == (int)(sizeof(off) / sizeof(off[0])), "network, kernel, development build and USB disk changes answer 501 (%d)", n_off);
+    int n_upd = platform_route_unavailable("POST", "/api/update-check") + platform_route_unavailable("POST", "/api/update-apply") +
+                platform_route_unavailable("POST", "/api/update-channel") + platform_route_unavailable("GET", "/api/update-check-state");
+#ifdef HARMONY_LINUX_OTA
+    CHECK(n_upd == 0, "with online updates the update routes answer (update.sh)");
+#else
+    CHECK(n_upd == 4, "without online updates the update routes answer 501 (%d)", n_upd);
+#endif
     CHECK(!platform_route_unavailable("GET", "/api/network-status") && !platform_route_unavailable("GET", "/api/usb-storage") &&
           !platform_route_unavailable("GET", "/api/update-status"), "the routes that only report stay");
     CHECK(!platform_route_unavailable("POST", "/api/ir-send") && !platform_route_unavailable("GET", "/api/status") &&

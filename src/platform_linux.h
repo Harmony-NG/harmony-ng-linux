@@ -6,9 +6,11 @@
  * of platform.h defines.
  *
  * On a Linux system the operating system owns the network (Wi-Fi, Ethernet, the hostname), the
- * clock, the updates and a factory reset: hub_daemon leaves them alone, and the API routes that
- * would change them answer 501. Everything else (activities, devices, IR, Bluetooth, plugins, the
- * web UI) is the same as on a Hub. */
+ * clock, the kernel and a factory reset: hub_daemon leaves them alone, and the API routes that
+ * would change them answer 501. harmony-ng's own updates work as on a Hub, with install/update.sh
+ * (/data/harmony/update.sh) in place of the Hub's, when the build has them (HARMONY_LINUX_OTA,
+ * below). Everything else (activities, devices, IR, Bluetooth, plugins, the web UI) is the same as
+ * on a Hub. */
 
 #include <dirent.h>
 #include <stddef.h>
@@ -30,6 +32,23 @@
 #else
 #define PLATFORM_PLUGIN_ABI "linux-other"
 #endif
+
+/* Online updates (core's ota_source.h; build.sh sets these):
+ *   HARMONY_LINUX_REPO     the repository the build comes from (owner/name, from $GITHUB_REPOSITORY
+ *                          in CI): its ota branch and release pages
+ *   HARMONY_LINUX_OTA      1 when core takes a host build's update platform, source and release
+ *                          number (harmony-ng#934 and #960): the update routes then answer
+ *   PLATFORM_OTA_REVISION  this release's number on its core version ("2" for v4.0.1-2), from a
+ *                          release tag; none between releases
+ * A signed manifest must name this platform, so this build installs only harmony-ng-linux packages
+ * for its own CPU, and a Hub never installs them. The source is this platform's folder of the ota
+ * branch, which a release publishes (tools/ota-publish.sh); update.sh asks hub_ota_verify for it. */
+#ifndef HARMONY_LINUX_REPO
+#define HARMONY_LINUX_REPO "Harmony-NG/harmony-ng-linux"
+#endif
+#define PLATFORM_OTA_PLATFORM PLATFORM_PLUGIN_ABI
+#define PLATFORM_OTA_DEFAULT_URL "https://raw.githubusercontent.com/" HARMONY_LINUX_REPO "/ota/" PLATFORM_PLUGIN_ABI
+#define PLATFORM_OTA_RELEASES_URL "https://github.com/" HARMONY_LINUX_REPO "/releases"
 
 #ifndef PLATFORM_SYS_NET
 #define PLATFORM_SYS_NET "/sys/class/net"
@@ -68,15 +87,20 @@ static inline const char *platform_wifi_iface(char *out, size_t out_len) {
 }
 
 /* The routes that change what the operating system owns: 1 (the caller answers 501). GET
- * /api/network-status, /api/usb-storage and /api/update-status stay: they only report. A factory
- * reset is turned away by hub_daemon itself (PLATFORM_OS_MANAGED). */
+ * /api/network-status, /api/usb-storage and /api/update-status stay: they only report. The update
+ * routes answer when the build has online updates (HARMONY_LINUX_OTA, update.sh), but never the
+ * development builds: a Linux build has no development channel. A factory reset is turned away by
+ * hub_daemon itself (PLATFORM_OS_MANAGED). */
 static inline int platform_route_unavailable(const char *method, const char *path) {
     static const char *const any_method[] = {
         "/api/wifi-scan", "/api/wifi-test", "/api/wifi-forget", "/api/wifi-country", "/api/wifi-save", "/wifi",
         "/api/ethernet-save", "/ethernet",   /* network_manager.sh */
         "/api/kernel-packages",              /* the Hub's kernel modules */
-        "/api/update-check", "/api/update-check-state", "/api/update-channel", "/api/update-dev-builds",
-        "/api/update-apply",                 /* update.sh: Hub firmware */
+        "/api/update-dev-builds",            /* development builds: Hub firmware only */
+#ifndef HARMONY_LINUX_OTA
+        "/api/update-check", "/api/update-check-state", "/api/update-channel",
+        "/api/update-apply",                 /* no online updates in this build */
+#endif
         NULL
     };
     for (int i = 0; any_method[i]; i++) {

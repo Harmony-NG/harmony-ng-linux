@@ -6,8 +6,15 @@
 #   ./build.sh                               # host gcc
 #   CC=aarch64-linux-gnu-gcc ./build.sh      # cross compiler
 #
-# Output: build/output (hub_daemon, hub_fetch, hub_btstack, lib/libbearssl.so.0, and CORE_VERSION:
-# core's tag; hub_rf with a core that builds it, harmony-ng#953).
+#   HARMONY_RELEASE=v4.0.1-2   a release: core's tag and this project's release number of it (CI
+#                              sets it from a release tag); the build reports it to online updates
+#   HARMONY_LINUX_REPO=o/n     the repository whose ota branch and release pages online updates use
+#                              (default: $GITHUB_REPOSITORY, else Harmony-NG/harmony-ng-linux)
+#   OTA_EXTRA_PUBKEY=0x..,...  a test's signing key in place of src/ota_pubkey.txt
+#
+# Output: build/output (hub_daemon, hub_fetch, hub_btstack, hub_ota_verify, lib/libbearssl.so.0, and
+# CORE_VERSION: core's tag; hub_rf with a core that builds it, harmony-ng#953; OTA_PLATFORM, the
+# update platform, when the build has online updates).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 CORE="$HERE/core"
@@ -33,11 +40,66 @@ if [ "$(printf '__SIZEOF_POINTER__ _TIME_BITS\n' | "$CC" -E -P -x c - 2>/dev/nul
 fi
 export CC
 
-IR_SRC="$HERE/src/ir_lirc.c" \
-HOST_OUT="$HERE/build/output" \
-EXTRA_CFLAGS="-DHARMONY_PLATFORM_OVERRIDE=\"$HERE/src/platform_linux.h\"" \
-  sh "$CORE/build/compile_all.sh" host
 # the core release these programs are built from: install.sh fetches that release's web UI
 _ver=$(git -C "$CORE" describe --tags --always 2>/dev/null || echo unknown)
+
+# Online updates (src/platform_linux.h): the repository, and the release number of a release
+REPO=${HARMONY_LINUX_REPO:-${GITHUB_REPOSITORY:-Harmony-NG/harmony-ng-linux}}
+case "$REPO" in
+  */*/*|/*|*/|*[!A-Za-z0-9._/-]*) echo "HARMONY_LINUX_REPO '$REPO' is not owner/name." >&2; exit 1 ;;
+  */*) ;;
+  *) echo "HARMONY_LINUX_REPO '$REPO' is not owner/name." >&2; exit 1 ;;
+esac
+_rev=""
+if [ -n "${HARMONY_RELEASE:-}" ]; then
+  _rev=${HARMONY_RELEASE#"$_ver"-}
+  case "$HARMONY_RELEASE:$_rev" in
+    "$_ver"-*:[1-9]|"$_ver"-*:[1-9]*[0-9]) ;;
+    *) echo "HARMONY_RELEASE $HARMONY_RELEASE is not <core's tag>-<number> (core is $_ver)." >&2; exit 1 ;;
+  esac
+  case "$_rev" in *[!0-9]*) echo "HARMONY_RELEASE $HARMONY_RELEASE: '$_rev' is not a number." >&2; exit 1 ;; esac
+fi
+# core takes a host build's update platform and source (harmony-ng#934) and release number (#960)
+_ota=""
+if grep -q PLATFORM_OTA_REVISION "$CORE/payload/source/ota_source.h" 2>/dev/null; then
+  _ota=1
+else
+  echo "[!] core has no host build release numbers (ota_source.h, harmony-ng#960): no online updates in this build"
+fi
+# literal quotes in FLAGS: C strings, as compile_all.sh passes them on
+# shellcheck disable=SC2089
+FLAGS="-DHARMONY_PLATFORM_OVERRIDE=\"$HERE/src/platform_linux.h\" -DHARMONY_LINUX_REPO=\"$REPO\""
+[ -z "$_ota" ] || FLAGS="$FLAGS -DHARMONY_LINUX_OTA=1"
+[ -z "$_rev" ] || FLAGS="$FLAGS -DPLATFORM_OTA_REVISION=\"$_rev\""
+
+IR_SRC="$HERE/src/ir_lirc.c" \
+HOST_OUT="$HERE/build/output" \
+EXTRA_CFLAGS="$FLAGS" \
+  sh "$CORE/build/compile_all.sh" host
+
+# hub_ota_verify (install/update.sh): core's signed-manifest check for this platform, with core's
+# release keys and harmony-ng-linux's (src/ota_pubkey.txt: 64 hex characters)
+CORE_SRC="$CORE/payload/source"
+_key=${OTA_EXTRA_PUBKEY:-}
+if [ -z "$_key" ]; then
+  _hex=$(tr -d ' \t\r\n' < "$HERE/src/ota_pubkey.txt")
+  case "$_hex" in *[!0-9a-f]*|"") echo "src/ota_pubkey.txt is not a public key (64 hex characters)." >&2; exit 1 ;; esac
+  [ ${#_hex} = 64 ] || { echo "src/ota_pubkey.txt is not a public key (64 hex characters)." >&2; exit 1; }
+  _key=$(echo "$_hex" | sed 's/../0x&,/g; s/,$//')
+fi
+# FLAGS split into one word per flag, as compile_all.sh does (the quotes in it stay: C strings)
+# shellcheck disable=SC2086,SC2090
+"$CC" -Os -Wall -s -DNDEBUG -I"$CORE_SRC" $FLAGS -DOTA_EXTRA_PUBKEY="$_key" \
+  -o "$HERE/build/output/hub_ota_verify" "$HERE/src/ota_verify_main.c" \
+  "$CORE_SRC/ota_verify.c" "$CORE_SRC/sha256.c" "$CORE_SRC/tweetnacl.c" "$CORE_SRC/cJSON.c"
+if [ -n "$_ota" ]; then
+  # the update platform a release publishes this package for (tools/ota-publish.sh), as the
+  # compiler sees it in platform_linux.h
+  printf '#include "platform_linux.h"\nPLATFORM_OTA_PLATFORM\n' | "$CC" -E -P -I"$HERE/src" -x c - | tail -n 1 | tr -d '" ' \
+    > "$HERE/build/output/OTA_PLATFORM"
+else
+  rm -f "$HERE/build/output/OTA_PLATFORM"
+fi
+
 echo "$_ver" > "$HERE/build/output/CORE_VERSION"
-echo "[+] Built into build/output ($_ver)"
+echo "[+] Built into build/output ($_ver${_rev:+, release $_ver-$_rev}${_ota:+, online updates from $REPO})"
