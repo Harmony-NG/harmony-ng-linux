@@ -32,7 +32,7 @@ jobs:
       - name: Package
         run: |
           mkdir -p dist/harmony-ng-linux
-          cp -R build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/lib install dist/harmony-ng-linux/
+          cp -R build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/CORE_VERSION build/output/lib install dist/harmony-ng-linux/
           tar -czf harmony-ng-linux-${{ matrix.arch }}.tar.gz -C dist harmony-ng-linux
       - uses: actions/upload-artifact@v4
         with:

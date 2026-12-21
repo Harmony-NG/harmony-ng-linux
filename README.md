@@ -36,14 +36,22 @@ Core keeps no Linux-specific code; changes core needs go there as pull requests.
 | hub_id | mfg partition (else the ath0 MAC) | the Wi-Fi adapter's MAC (else the default route's adapter) |
 | IR | `/dev/i2s` | the kernel's LIRC devices (`/dev/lirc*`) |
 | Bluetooth | CSR8811 over BCSP | the board's controller as `hci0`, over the HCI user channel |
-| Plugins | all | `linux-<arch>` builds (harmony-ng-plugins' `PLATFORM=linux-arm64` ..., not published in its `repository.json` yet; install the archive by hand) and `"platform": "any"` ones. `ps5-wake`'s cold wake needs the Hub's CSR8811 and is skipped |
+| Plugins | all | the plugin store's `linux-arm64`, `linux-armhf` and `linux-x86_64` builds, and `"platform": "any"` ones. `ps5-wake`'s cold wake needs the Hub's CSR8811 and is skipped |
 
 `GET /api/system-info` reports `"platform": "linux"`. The reporting routes (`/api/network-status`,
 `/api/update-status`, `GET /api/usb-storage`) still answer.
 
 ## Build
 
-On the board, or on any machine with a compiler for the board (64-bit Raspberry Pi OS: aarch64):
+On the board, or on any machine with a compiler for the board (64-bit Raspberry Pi OS: aarch64).
+On Debian or Raspberry Pi OS the build needs:
+
+```sh
+sudo apt update
+sudo apt install build-essential git file
+```
+
+Then:
 
 ```sh
 git clone --recurse-submodules https://github.com/dwglazer/harmony-ng-linux.git
@@ -53,23 +61,28 @@ CC=aarch64-linux-gnu-gcc ./build.sh       # cross compiler
 tests/run.sh                              # unit tests (ASan, UBSan)
 ```
 
-The output is in `build/output`: `hub_daemon`, `hub_fetch`, `hub_btstack` and `lib/libbearssl.so.0`.
+The output is in `build/output`: `hub_daemon`, `hub_fetch`, `hub_btstack`, `lib/libbearssl.so.0` and
+`CORE_VERSION` (core's tag, for the web UI download).
 A Pi 3A+ has 512 MB of RAM: building on another machine is quicker. CI builds arm64 and x86_64
 packages on every push.
 
-The web UI is harmony-ng's, the same for every platform: take `harmony-webui-<version>.tar.gz` from
-the [harmony-ng release](https://github.com/iranl/harmony-ng/releases) that matches `core/`.
+The web UI is harmony-ng's, the same for every platform: `harmony-webui-<version>.tar.gz` from the
+[harmony-ng release](https://github.com/Harmony-NG/harmony-ng/releases) that matches `core/`.
+`install.sh` downloads it.
 
 ## Install
 
 From a release package (or a checkout after `./build.sh`), on the board:
 
 ```sh
-sudo sh install/install.sh --www harmony-webui-<version>.tar.gz
+sudo sh install/install.sh
 ```
 
-It installs the programs into `/data/harmony/bin` (the Hub's layout, which every path in hub_daemon
-uses), the web UI into `/cache/www`, and two services:
+It downloads the web UI of the harmony-ng release in `CORE_VERSION` and checks it against that
+release's `sha256sums.txt` (`--www harmony-webui-<version>.tar.gz` or a folder uses that one instead,
+`--no-www` keeps the installed one; a build between core tags downloads none). It installs the
+programs into `/data/harmony/bin` (the Hub's layout, which every path in hub_daemon uses), the web UI
+into `/cache/www`, and two services:
 
 - `hub_daemon.service`: the web UI and the API on port 8089 (`http://<hostname>.local:8089/`)
 - `hub_btstack.service`: Bluetooth. It stops and disables BlueZ's `bluetooth.service`: hub_btstack

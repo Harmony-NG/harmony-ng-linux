@@ -2,13 +2,15 @@
 # Install harmony-ng on a Linux system with systemd (Raspberry Pi OS, Debian), from a release
 # package (this folder next to the programs) or from ./build.sh's output. Run as root on the board:
 #
-#   sudo sh install.sh [--from DIR] [--www DIR|harmony-webui-<version>.tar.gz] [--no-start]
+#   sudo sh install.sh [--from DIR] [--www DIR|harmony-webui-<version>.tar.gz|--no-www] [--no-start]
 #   sudo sh install.sh --uninstall
 #
 #   --from DIR   the programs (default: the folder above this one in a release package, else
 #                ../build/output from a checkout)
 #   --www PATH   the web UI: harmony-webui-<version>.tar.gz from the harmony-ng release of the
-#                same version, or a built folder. Without it the API runs and the page is missing.
+#                same version, or a built folder. Without it the installer downloads that tarball
+#                from the core release in CORE_VERSION (checked against its sha256sums.txt).
+#   --no-www     leave the web UI in /cache/www as it is (no download)
 #   --no-start   install and enable, do not start now
 #   --uninstall  stop and remove the services and programs; /data/harmony (settings) stays
 #
@@ -20,6 +22,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 if [ -f "$HERE/../hub_daemon" ]; then FROM="$HERE/.."; else FROM="$HERE/../build/output"; fi
 WWW=""
+NO_WWW=0
 START=1
 UNINSTALL=0
 while [ $# -gt 0 ]; do
@@ -28,6 +31,7 @@ while [ $# -gt 0 ]; do
     --www) WWW="$2"; shift 2 ;;
     --no-start) START=0; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
+    --no-www) NO_WWW=1; shift ;;
     -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) echo "unknown option: $1 (--help)" >&2; exit 2 ;;
   esac
@@ -75,6 +79,36 @@ if ! command -v wget >/dev/null; then
   fi
 fi
 
+# Without --www, the web UI of the core release these programs were built from (CORE_VERSION, a
+# tag such as v4.0.1; a build between tags has none). A failed download leaves the web UI as it is.
+RELEASES=${HARMONY_RELEASES:-https://github.com/Harmony-NG/harmony-ng/releases/download}
+_tmp=""
+trap '[ -z "$_tmp" ] || rm -rf "$_tmp"' EXIT
+fetch() { # URL FILE
+  if command -v wget >/dev/null; then wget -q -O "$2" "$1"
+  elif command -v curl >/dev/null; then curl -fsSL -o "$2" "$1"
+  else return 1; fi
+}
+if [ -z "$WWW" ] && [ "$NO_WWW" = 0 ]; then
+  _ver=$(cat "$FROM/CORE_VERSION" 2>/dev/null || true)
+  case "$_ver" in
+    v[0-9]*-g*|*[!0-9A-Za-z.-]*|"")
+      echo "note: no core release tag in $FROM/CORE_VERSION ('$_ver'): web UI not downloaded (--www)." ;;
+    v[0-9]*)
+      _tmp=$(mktemp -d)
+      _tgz="harmony-webui-$_ver.tar.gz"
+      echo "Downloading the web UI ($_tgz)..."
+      if fetch "$RELEASES/$_ver/$_tgz" "$_tmp/$_tgz" && fetch "$RELEASES/$_ver/sha256sums.txt" "$_tmp/sha256sums.txt" &&
+         (cd "$_tmp" && grep " $_tgz\$" sha256sums.txt | sha256sum -c - >/dev/null 2>&1); then
+        WWW="$_tmp/$_tgz"
+      else
+        echo "warning: could not download or verify $_tgz from $RELEASES/$_ver: web UI not updated (--www)." >&2
+      fi ;;
+    *)
+      echo "note: no core release tag in $FROM/CORE_VERSION ('$_ver'): web UI not downloaded (--www)." ;;
+  esac
+fi
+
 for u in $UNITS; do systemctl stop "$u" 2>/dev/null || true; done
 
 mkdir -p /data/harmony/bin /data/harmony/lib /data/harmony/config /data/harmony/plugins /cache/www
@@ -91,7 +125,7 @@ if [ -n "$WWW" ]; then
     echo "--www $WWW: not a folder or a file" >&2; exit 1
   fi
   echo "Web UI installed in /cache/www."
-elif [ ! -f /cache/www/index.html ]; then
+elif [ ! -f /cache/www/index.html ] && [ ! -f /cache/www/index.html.gz ]; then
   echo "note: no web UI (--www): the API answers on port 8089, the page itself is missing."
 fi
 if [ -d /data/harmony/www ] && [ ! -L /data/harmony/www ]; then

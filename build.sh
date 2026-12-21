@@ -6,7 +6,8 @@
 #   ./build.sh                               # host gcc
 #   CC=aarch64-linux-gnu-gcc ./build.sh      # cross compiler
 #
-# Output: build/output (hub_daemon, hub_fetch, hub_btstack, lib/libbearssl.so.0).
+# Output: build/output (hub_daemon, hub_fetch, hub_btstack, lib/libbearssl.so.0, and CORE_VERSION:
+# core's tag).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 CORE="$HERE/core"
@@ -19,4 +20,7 @@ IR_SRC="$HERE/src/ir_lirc.c" \
 HOST_OUT="$HERE/build/output" \
 EXTRA_CFLAGS="-DHARMONY_PLATFORM_OVERRIDE=\"$HERE/src/platform_linux.h\"" \
   sh "$CORE/build/compile_all.sh" host
-echo "[+] Built into build/output ($(git -C "$CORE" describe --tags --always 2>/dev/null || echo core))"
+# the core release these programs are built from: install.sh fetches that release's web UI
+_ver=$(git -C "$CORE" describe --tags --always 2>/dev/null || echo unknown)
+echo "$_ver" > "$HERE/build/output/CORE_VERSION"
+echo "[+] Built into build/output ($_ver)"
