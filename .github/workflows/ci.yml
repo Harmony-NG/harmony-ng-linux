@@ -46,6 +46,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      # the shallow submodule checkout has no tags: fetch the release tag on core's commit, if any, so
+      # build.sh writes it to CORE_VERSION (install.sh downloads that release's web UI)
+      - name: Core's release tag
+        run: |
+          cd core
+          head=$(git rev-parse HEAD)
+          tag=$(git ls-remote --tags origin | awk -v h="$head" '$1 == h { sub("refs/tags/", "", $2); sub("\\^\\{\\}$", "", $2); print $2; exit }')
+          if [ -n "$tag" ]; then
+            git fetch -q --depth=1 origin "refs/tags/${tag}:refs/tags/${tag}"
+            echo "core is $tag"
+          else
+            echo "::warning::core ($head) is not a release tag: packages will not download a web UI"
+          fi
       - name: Unit tests
         run: tests/run.sh
       - name: Build
@@ -55,7 +68,7 @@ jobs:
           file build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/lib/libbearssl.so.0
           file build/output/hub_daemon | grep -q '${{ matrix.arch == 'armhf' && 'ELF 32-bit LSB.*ARM' || matrix.arch == 'arm64' && 'ELF 64-bit LSB.*aarch64' || 'ELF 64-bit LSB.*x86-64' }}'
           strings build/output/hub_daemon | grep -q linux-${{ matrix.arch }}
-          grep -qx 'v[0-9].*' build/output/CORE_VERSION
+          echo "CORE_VERSION: $(cat build/output/CORE_VERSION)"
       - name: Check the glibc versions needed
         run: |
           # every program must start on glibc 2.36 (Debian 12, Raspberry Pi OS 12)
