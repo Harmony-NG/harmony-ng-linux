@@ -1,6 +1,6 @@
 # harmony-ng-linux
 
-Run [harmony-ng](https://github.com/iranl/harmony-ng) on a Linux system with systemd instead of a
+Run [harmony-ng](https://github.com/Harmony-NG/harmony-ng) on a Linux system with systemd instead of a
 Logitech Harmony Hub: a Raspberry Pi with Raspberry Pi OS or Debian (64-bit, or 32-bit on an ARMv7
 CPU or newer), or any Linux host whose kernel drives an IR LED and receiver. Activities, devices, IR,
 Bluetooth (remotes and Bluetooth HID output), plugins, MQTT, Home Assistant and the web UI are
@@ -79,13 +79,26 @@ The web UI is harmony-ng's, the same for every platform: `harmony-webui-<version
 
 ## Install
 
-From a release package (or a checkout after `./build.sh`), on the board:
+On the board (64-bit or 32-bit Raspberry Pi OS, Debian 12 or newer), one line installs the latest
+release, and running it again updates to the newest one:
+
+```sh
+curl -fsSL https://github.com/dwglazer/harmony-ng-linux/releases/latest/download/get.sh | sudo sh
+```
+
+It takes the package for the board's CPU (arm64, armhf or x86_64) from the
+[latest release](https://github.com/dwglazer/harmony-ng-linux/releases/latest), checks it against the
+release's `sha256sums.txt` and runs the package's `install/install.sh`, described below. Settings
+stay. `HARMONY_LINUX_VERSION=v4.0.1-1` (before `sh`: `| sudo HARMONY_LINUX_VERSION=v4.0.1-1 sh`) takes
+that release; options for install.sh go after `sh -s --` (`| sudo sh -s -- --no-start`).
+
+From a release package you downloaded yourself, or a checkout after `./build.sh`, on the board:
 
 ```sh
 sudo sh install/install.sh
 ```
 
-It downloads the web UI of the harmony-ng release in `CORE_VERSION` and checks it against that
+install.sh downloads the web UI of the harmony-ng release in `CORE_VERSION` and checks it against that
 release's `sha256sums.txt` (`--www harmony-webui-<version>.tar.gz` or a folder uses that one instead,
 `--no-www` keeps the installed one; a build between core tags downloads none). It installs the
 programs into `/data/harmony/bin` (the Hub's layout, which every path in hub_daemon uses), the web UI
@@ -160,6 +173,24 @@ git -C core fetch && git -C core checkout <tag or commit>
 ./build.sh && tests/run.sh
 git commit -am "core: <tag>"
 ```
+
+## Releases
+
+A release is core's version and this project's revision of it: `v4.0.1-1` is the first release on
+harmony-ng v4.0.1, `v4.0.1-2` the next one on the same core, and a newer core starts again at `-1`.
+Pushing such a tag on `main` makes CI build and test the three packages. If they pass, it publishes
+them as a GitHub release with `get.sh` and `sha256sums.txt`; the release then becomes the latest one,
+the one that `get.sh` installs. A tag that does not match `core/` (`v4.0.2-1` while core is v4.0.1)
+fails before anything is published.
+
+```sh
+git switch main && git pull
+git tag v4.0.1-1 && git push origin v4.0.1-1
+```
+
+Each package records its release in `RELEASE` and the repository it was built in in `REPOSITORY`;
+install.sh copies `RELEASE` to `/data/harmony/RELEASE`. See [MAINTAINING.md](MAINTAINING.md) for moving
+the repository.
 
 ## License
 

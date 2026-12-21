@@ -2,6 +2,7 @@
 # This project's unit tests, with AddressSanitizer and UBSan, against the core headers in core/:
 #   tests/test_ir_lirc.c        the LIRC IR backend through FIFOs
 #   tests/test_platform_linux.c the platform answers
+#   tests/test_get.sh           the one-line install (install/get.sh, tools/release-assets.sh)
 # and that every file descriptor src/ opens is close-on-exec (plugins are children of hub_daemon).
 #
 #   tests/run.sh                                                   # host gcc
@@ -34,6 +35,9 @@ $RUN "$OUT/test_platform_linux" || fail=1
 # open(), socket(), pipe() without O_CLOEXEC / SOCK_CLOEXEC / pipe2(..., O_CLOEXEC)
 leaks=$(grep -nE '\b(open|socket|pipe)\(' "$HERE"/src/*.c | grep -v CLOEXEC || true)
 if [ -n "$leaks" ]; then echo "[-] FAIL: not close-on-exec:"; echo "$leaks"; fail=1; else echo "  ok  every fd in src/ is close-on-exec"; fi
+
+# the one-line install against a release folder (a shell test: runs on this machine, not under RUN)
+sh "$HERE/tests/test_get.sh" || fail=1
 
 [ "$fail" = 0 ] && echo "[+] all tests passed" || echo "[-] tests FAILED"
 exit "$fail"
