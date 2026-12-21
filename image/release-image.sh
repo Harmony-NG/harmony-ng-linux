@@ -59,7 +59,7 @@ curl -fsSL -o "$W/$WWW" "$CORE_RELEASES/$CORE/$WWW" && curl -fsSL -o "$W/core-su
 (cd "$W" && grep " $WWW\$" core-sums | sha256sum -c - >/dev/null) || die "$WWW does not match core's sha256sums.txt"
 
 SUDO=""; [ "$(id -u)" = 0 ] || SUDO=sudo
-$SUDO sh "$HERE/build-image.sh" --base "$BASE_FILE" --base-sha256 "$BASE_SHA" --package "$PKG" \
+$SUDO env BUILD_IMAGE_TRACE="${BUILD_IMAGE_TRACE:-}" sh "$HERE/build-image.sh" --base "$BASE_FILE" --base-sha256 "$BASE_SHA" --package "$PKG" \
   --www "$W/$WWW" --out "$W/$IMG"
 $SUDO chown "$(id -u):$(id -g)" "$W/$IMG"
 rm -f "$BASE_FILE"

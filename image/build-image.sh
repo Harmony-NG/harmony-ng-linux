@@ -17,6 +17,7 @@
 #           /etc/hostname               harmony (Imager's hostname replaces it)
 #   boot    config.txt                  the IR overlays (IR LED on GPIO18, receiver on GPIO17)
 set -eu
+[ -z "${BUILD_IMAGE_TRACE:-}" ] || set -x
 HERE=$(cd "$(dirname "$0")" && pwd)
 BASE="" PKG="" WWW="" OUT="" BASE_SHA=""
 while [ $# -gt 0 ]; do
