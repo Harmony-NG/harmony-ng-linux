@@ -103,14 +103,16 @@ https://github.com/dwglazer/harmony-ng-linux/releases/latest/download/rpi-imager
 ```
 
 then choose "harmony-ng" as the operating system. Imager asks for the Wi-Fi network, user and hostname
-as usual (the image's own hostname is `harmony`). On the first boot the image installs harmony-ng
+as usual (the image's own hostname is `harmony`); on the first boot the image adds that Wi-Fi network
+to NetworkManager itself, so a Pi without Ethernet (a 3A+) joins it. On the first boot the image installs harmony-ng
 from itself, with no download, and the web UI answers at `http://<hostname>.local:8089/` once the
 Pi is on the network. The image's `config.txt` already has the IR overlays below (IR LED on GPIO18,
 receiver on GPIO17, analog audio off): remove them for a USB IR device. Updates then work as on any
 board: run the `get.sh` line above.
 
-The image is `harmony-ng-linux-pi-arm64.img.xz` on the release page, for Imager's "Use custom" or
-any other card writer. It is made by `image/release-image.sh` from the release's arm64 package and
+The image is `harmony-ng-linux-pi-arm64.img.xz` on the release page, for any other card writer.
+Imager's "Use custom" writes it too, but (Imager 2.1) without asking for Wi-Fi, user or SSH: use the
+Content Repository above. It is made by `image/release-image.sh` from the release's arm64 package and
 the Raspberry Pi OS Lite image that Raspberry Pi's Imager offers that day (`image/build-image.sh`
 lists what it changes). A 32-bit Pi (Pi 2) uses `get.sh` on Raspberry Pi OS Lite (32-bit).
 

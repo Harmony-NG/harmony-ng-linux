@@ -43,7 +43,7 @@ jobs:
             echo "deb http://deb.debian.org/debian bookworm-backports main" > /etc/apt/sources.list.d/backports.list
           fi
           apt-get update
-          apt-get install -y --no-install-recommends build-essential git file ca-certificates binutils curl ${{ matrix.packages }}
+          apt-get install -y --no-install-recommends build-essential git file ca-certificates binutils curl python3 python3-yaml ${{ matrix.packages }}
           if [ -n "${{ matrix.backports }}" ]; then
             apt-get install -y --no-install-recommends -t bookworm-backports ${{ matrix.backports }}
           fi

@@ -1,7 +1,7 @@
 #!/bin/sh
 # A Raspberry Pi OS Lite image with harmony-ng ready to run, from Raspberry Pi's own image and a
 # release package. Flash it with Raspberry Pi Imager, which still asks for Wi-Fi, user and hostname
-# (cloud-init, untouched here). On the first boot harmony-ng-firstboot.service runs the package's
+# (cloud-init, untouched here; harmony-ng-wifi.service makes sure the Wi-Fi network is added). On the first boot harmony-ng-firstboot.service runs the package's
 # install.sh offline, and the web UI answers at http://<hostname>.local:8089/.
 #
 #   sudo image/build-image.sh --base raspios-lite-arm64.img.xz --package harmony-ng-linux-arm64.tar.gz \
@@ -14,6 +14,8 @@
 # What changes in the base image:
 #   rootfs  /opt/harmony-ng-linux       the release package, and www.tar.gz (the web UI)
 #           harmony-ng-firstboot.service, enabled
+#           harmony-ng-wifi.service, enabled: Imager's Wi-Fi as a NetworkManager connection
+#           (/usr/local/lib/harmony-ng-linux/harmony-ng-wifi.py; cloud-init alone left a Pi 3A+ offline)
 #           /etc/hostname               harmony (Imager's hostname replaces it)
 #   boot    config.txt                  the IR overlays (IR LED on GPIO18, receiver on GPIO17)
 set -eu
@@ -63,15 +65,13 @@ echo ', +' | sfdisk -q -N 2 --no-reread --no-tell-kernel "$OUT"
 part() { # N: "start size" of partition N, in bytes
   partx -g -n "$1" -o START,SECTORS "$OUT" | { read -r _s _n && echo $((_s * 512)) $((_n * 512)); }
 }
-loop() { # N: a loop device on partition N
+loop() { # N: a loop device on partition N (run as $(loop N): the caller adds it to LOOPS)
   set -- $(part "$1")
   [ -n "${1:-}" ] || die "no such partition in $OUT"
-  _l=$(losetup --find --show --offset "$1" --sizelimit "$2" "$OUT")
-  LOOPS="$LOOPS $_l"
-  echo "$_l"
+  losetup --find --show --offset "$1" --sizelimit "$2" "$OUT"
 }
-BOOT=$(loop 1)
-ROOT=$(loop 2)
+BOOT=$(loop 1); LOOPS="$BOOT"
+ROOT=$(loop 2); LOOPS="$LOOPS $ROOT"
 e2fsck -fy "$ROOT" >/dev/null 2>&1 || [ $? -le 1 ] || die "e2fsck $ROOT failed"
 resize2fs "$ROOT" >/dev/null 2>&1 || die "resize2fs $ROOT failed"
 mkdir -p "$MNT/boot" "$MNT/root"
@@ -87,10 +87,12 @@ tar -xzf "$PKG" -C "$R/opt" --no-same-owner
 install -m 644 "$WWW" "$R/opt/harmony-ng-linux/www.tar.gz"
 chown -R 0:0 "$R/opt/harmony-ng-linux"
 
-install -m 644 "$HERE/harmony-ng-firstboot.service" "$R/etc/systemd/system/"
-mkdir -p "$R/etc/systemd/system/multi-user.target.wants"
-ln -sfn /etc/systemd/system/harmony-ng-firstboot.service \
-  "$R/etc/systemd/system/multi-user.target.wants/harmony-ng-firstboot.service"
+mkdir -p "$R/etc/systemd/system/multi-user.target.wants" "$R/usr/local/lib/harmony-ng-linux"
+install -m 755 "$HERE/harmony-ng-wifi.py" "$R/usr/local/lib/harmony-ng-linux/"
+for u in harmony-ng-firstboot harmony-ng-wifi; do
+  install -m 644 "$HERE/$u.service" "$R/etc/systemd/system/"
+  ln -sfn "/etc/systemd/system/$u.service" "$R/etc/systemd/system/multi-user.target.wants/$u.service"
+done
 
 # a name that says what it is, until Imager's (cloud-init's) replaces it
 echo harmony > "$R/etc/hostname"
