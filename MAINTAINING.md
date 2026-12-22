@@ -1,6 +1,25 @@
 # Maintaining harmony-ng-linux
 
-How releases are made is in the [README](README.md#updating-core-and-releases). This page covers what is not in there.
+## Releases
+
+Core updates and releases happen by themselves; the next section has the details.
+
+- **A new core release:** every 6 hours a workflow checks harmony-ng's releases. For a newer one it
+  opens a PR moving `core/` to it. A patch or minor release (4.0.x, 4.x) merges itself once CI
+  passes; a major release (5.0.0) waits for a maintainer. Once it is merged, CI publishes the
+  release `v<core>-1`.
+- **A change made here:** Actions → Release → Run workflow tags the next revision on the same core
+  (`v4.0.1-2` after `v4.0.1-1`).
+
+A release is core's version and this project's revision of it: `v4.0.1-1` is the first release on
+harmony-ng v4.0.1, `v4.0.1-2` the next one on the same core, and a newer core starts again at `-1`.
+For each such tag, CI builds and tests the three packages. If they pass, it publishes them as a GitHub
+release with `get.sh`, the Raspberry Pi image, its `rpi-imager.json` and `sha256sums.txt`. That
+release becomes the latest one: the one `get.sh` and Imager install. A tag that does not match
+`core/` (`v4.0.2-1` while core is v4.0.1) fails before anything is published.
+
+Each package records its release in `RELEASE` and the repository it was built in in `REPOSITORY`;
+install.sh copies `RELEASE` to `/data/harmony/RELEASE`.
 
 ## Automatic releases
 
@@ -62,7 +81,7 @@ Most of the project does not write down its own address:
 - **The address is written by hand in only two places**, both to be changed after the move:
   - `install/get.sh`: the `REPO=${HARMONY_LINUX_REPO:-...}` default, which only a `get.sh` taken from
     the source tree uses;
-  - `README.md`: the install line and the links.
+  - `README.md` and `docs/`: the install line, the Imager URL and the links.
 - **Core** is already the organization's: the submodule URL and the web UI downloads use
   `Harmony-NG/harmony-ng`.
 
