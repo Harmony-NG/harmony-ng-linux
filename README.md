@@ -96,8 +96,8 @@ Core keeps no Linux-specific code; changes core needs go there as pull requests.
 | RF remotes | CC2544 on SPI (`/dev/rfspi`) | an nRF52840 USB dongle (`/dev/harmony-rf`) from the next harmony-ng release ² ([RF remotes](docs/rf-remotes.md)) |
 | Plugins | all | the plugin store's `linux-arm64`, `linux-armhf` and `linux-x86_64` builds, and `"platform": "any"` ones. HDMI-CEC from its release ([HDMI-CEC](docs/raspberry-pi.md#hdmi-cec)). `ps5-wake`'s cold wake needs a CSR Bluetooth controller ([other boards](docs/other-boards.md#waking-a-playstation)) |
 
-¹ From the first harmony-ng release with harmony-ng#960 (in review): until then the update routes
-answer 501, and the `get.sh` line updates.
+¹ From the next harmony-ng release, the first with harmony-ng#960 (now in `main`): until then the
+update routes answer 501, and the `get.sh` line updates.
 ² Already in harmony-ng's `main`; a new harmony-ng release reaches harmony-ng-linux by itself within
 6 hours ([MAINTAINING.md](MAINTAINING.md#releases)).
 
