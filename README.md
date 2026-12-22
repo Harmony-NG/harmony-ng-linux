@@ -119,6 +119,7 @@ Espressif's Linux BSP mature.
 - [Install](docs/install.md): `get.sh`, `install.sh`, the services, uninstalling, logs
 - [Raspberry Pi](docs/raspberry-pi.md): the image, IR wiring, Bluetooth, the case
 - [Other boards](docs/other-boards.md): USB and built-in IR, a second Bluetooth adapter, ps5-wake
+- [TV box: X96 Air P3](docs/tv-box-x96-air.md): Debian on an Amlogic S905X3 box, its IR receiver, Ethernet/Wi-Fi failover
 - [RF remotes](docs/rf-remotes.md): Harmony RF remotes with an nRF52840 USB dongle
 - [Building](docs/building.md): build from source, cross-compile, tests
 - [MAINTAINING.md](MAINTAINING.md): core updates, releases, moving into the organization

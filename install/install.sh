@@ -55,6 +55,7 @@ if [ "$UNINSTALL" = 1 ]; then
   systemctl daemon-reload
   rm -f /data/harmony/bin/hub_daemon /data/harmony/bin/hub_btstack /data/harmony/bin/hub_fetch /data/harmony/bin/hub_rf \
         /data/harmony/bin/hub_ota_verify /data/harmony/bin/hub_btstack_run.sh /data/harmony/bin/safe_reboot.sh \
+        /data/harmony/bin/flash_rf_dongle.sh /data/harmony/bin/setup_failover.sh \
         /data/harmony/lib/libbearssl.so.0 /data/harmony/RELEASE /data/harmony/update.sh /data/harmony/VERSION
   rm -rf /data/harmony/.update /data/harmony/.rollback
   echo "Removed. Settings stay in /data/harmony; the web UI in /cache/www."
@@ -124,6 +125,11 @@ install -m 755 "$FROM/hub_daemon" "$FROM/hub_btstack" "$FROM/hub_fetch" /data/ha
 install -m 644 "$FROM/lib/libbearssl.so.0" /data/harmony/lib/
 [ -f "$FROM/hub_rf" ] && install -m 755 "$FROM/hub_rf" /data/harmony/bin/
 install -m 755 "$HERE/hub_btstack_run.sh" "$HERE/safe_reboot.sh" /data/harmony/bin/
+# opt-in helpers: the RF dongle flasher (hub_rf.service also reads the dongle's version with it) and
+# the Ethernet/Wi-Fi failover setup (a package from before them has none)
+for f in flash_rf_dongle.sh setup_failover.sh; do
+  if [ -f "$HERE/$f" ]; then install -m 755 "$HERE/$f" /data/harmony/bin/; fi
+done
 # online updates from the web UI: hub_daemon runs /data/harmony/update.sh, which checks a release
 # with hub_ota_verify (a package from before online updates has none)
 install -m 755 "$HERE/update.sh" /data/harmony/update.sh

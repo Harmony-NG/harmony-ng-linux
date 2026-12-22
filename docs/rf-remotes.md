@@ -16,6 +16,13 @@ release with it brings `hub_rf` into this project's packages by itself. Until th
   `hub_rf.service`. The rule names the dongle `/dev/harmony-rf` and starts `hub_rf` when it is
   plugged in; unplugging stops it.
 - `hub_rf` uses the dongle through `RF_SPI_DEV=/dev/harmony-rf`.
+- To flash or update the dongle firmware from its latest release, run
+  `sudo /data/harmony/bin/flash_rf_dongle.sh` (`--dry-run` shows the steps, `--version <tag>` picks a
+  release). It needs `nrfutil`: `uv tool install --python 3.9 nrfutil==6.1.7`, or Nordic's current
+  nrfutil with nrf5sdk-tools (Debian 12/13 refuse a system-wide `pip install`).
+- `hub_rf.service` asks the dongle for the version it runs (console command `v`) before `hub_rf`
+  starts and writes it to `/data/harmony/rf_dongle_version`, so it is right also for a dongle flashed
+  by hand or replaced.
 
 ## Pairing
 
