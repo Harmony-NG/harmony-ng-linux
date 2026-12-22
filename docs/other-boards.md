@@ -28,7 +28,9 @@ The transmitter and the receiver are found by what they can do. With more than o
 hub_btstack uses `hci0`. To use another controller, for example a USB dongle next to the board's
 own, put its name in `/data/harmony/bt_hci_dev.conf` (`hci1`, or just `1`) and restart
 `hub_btstack.service`. `Environment=BT_HCI_DEV=hci1` in `hub_btstack.service` works as well; the
-file wins when both are set. `hciconfig` or `ls /sys/class/bluetooth` lists the controllers.
+file wins when both are set. Only the file reaches the web UI's system info, though, which runs in
+hub_daemon: with `BT_HCI_DEV` alone it reports `hci0`. `hciconfig` or `ls /sys/class/bluetooth`
+lists the controllers.
 
 hub_btstack follows the setting from the next harmony-ng release (after v4.0.1); until then it
 always takes `hci0`.

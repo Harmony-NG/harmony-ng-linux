@@ -35,6 +35,12 @@ curl -X POST 'http://127.0.0.1:8092/api/rf/pair?slot=1'
 then start pairing on the remote. A board with a button sets its input device in a drop-in
 (`systemctl edit hub_rf`): `Environment=RF_PAIR_BUTTON_DEV=/dev/input/eventN`.
 
+## Activities
+
+A Linux build keeps up to 64 activities, but an RF remote shows only the first 24: the config push
+stops at core's `RF_MAX_ACTIVITIES` (the Hub's own limit, and what the remote's firmware takes).
+Activities after the 24th work from the web UI and the apps, not from the remote.
+
 ## The remote's firmware
 
 A remote must run a harmony-ng `remote_ui` that takes frames with sub-ID `0x13` (harmony-ng#953):
