@@ -74,7 +74,9 @@ FLAGS="-DHARMONY_PLATFORM_OVERRIDE=\"$HERE/src/platform_linux.h\" -DHARMONY_LINU
 # Room a Hub's flash and RAM do not have: more devices, activities, users and sessions (core's
 # #ifndef limits, harmony-ng#1010; struct activity_inventory grows from about 1 MB to about 5.4 MB,
 # heap-allocated). A config with more devices or activities, restored onto a Hub, keeps the first
-# ones. -O2 over core's -Os (the later -O counts): speed over size, a Linux box has the space.
+# ones. RF remotes still get only the first 24 activities (core's RF_MAX_ACTIVITIES, rf_proto.h:
+# the remote's own limit; docs/rf-remotes.md). -O2 over core's -Os (the later -O counts): speed
+# over size, a Linux box has the space.
 if grep -q '#ifndef MAX_IR_DEVICES' "$CORE/payload/source/config_store.h" 2>/dev/null; then
   FLAGS="$FLAGS -O2 -DMAX_IR_DEVICES=256 -DMAX_IR_COMMANDS=2048 -DMAX_ACTIVITIES=64 -DMAX_ACTIVITY_STEPS=128"
   FLAGS="$FLAGS -DMAX_HTTP_USERS=64 -DMAX_AUTH_SESSIONS=128 -DMAX_DISCOVERED=64"

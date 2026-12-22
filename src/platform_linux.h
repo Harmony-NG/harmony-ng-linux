@@ -21,7 +21,6 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
-#include <sys/utsname.h>
 #include <time.h>
 #include <unistd.h>
 #ifdef __linux__
@@ -126,8 +125,8 @@ static inline int platform_route_unavailable(const char *method, const char *pat
 #define PLATFORM_HAS_HW_CAPABILITIES 1
 #define PLATFORM_HAS_RF_VERSION 1
 #define PLATFORM_HAS_BT_VERSION 1
-#define PLATFORM_HAS_ARCH 1
 
+/* where the probes look (tests point them at a fake tree: plain strings, not only literals) */
 #ifndef PLATFORM_DEV_DIR
 #define PLATFORM_DEV_DIR "/dev"
 #endif
@@ -154,7 +153,10 @@ static inline int platform_any_path_(const char *list) {
 }
 
 /* IR send and learn as ir_lirc.c finds them: HARMONY_LIRC_TX / HARMONY_LIRC_RX when set (and the
- * device they name is there), else a /dev/lirc* that can send / receive */
+ * device they name is there), else a /dev/lirc* that can send / receive. ir_lirc.c runs in
+ * hub_daemon too, so these variables are the ones it uses. The probe opens every /dev/lirc*,
+ * including those ir_lirc.c holds, on purpose: read-only, non-blocking and only for
+ * LIRC_GET_FEATURES, which an rc-core device allows while it is open elsewhere. */
 static inline void platform_probe_lirc_(int *tx, int *rx) {
     const char *env_tx = getenv("HARMONY_LIRC_TX"), *env_rx = getenv("HARMONY_LIRC_RX");
     int want_tx = !(env_tx && env_tx[0]), want_rx = !(env_rx && env_rx[0]);
@@ -194,13 +196,17 @@ static inline int platform_has_bt_(void) {
     return found;
 }
 
-/* the RF radio: RF_SPI_DEV (hub_rf.service: /dev/harmony-rf), else the udev rule's link */
+/* the RF radio: the udev rule's link, which hub_rf.service hands hub_rf as RF_SPI_DEV. Not
+ * RF_SPI_DEV itself: that is set for hub_rf, and this runs in hub_daemon. */
 static inline int platform_has_rf_(void) {
-    const char *rf_dev = getenv("RF_SPI_DEV");
-    if (rf_dev && rf_dev[0] && access(rf_dev, F_OK) == 0) return 1;
-    return access(PLATFORM_DEV_DIR "/harmony-rf", F_OK) == 0;
+    char path[300];
+    snprintf(path, sizeof(path), "%s/harmony-rf", PLATFORM_DEV_DIR);
+    return access(path, F_OK) == 0;
 }
 
+/* One cache per translation unit that calls this (static in a static inline function), read and
+ * written by HTTP worker threads without a lock. Harmless: a torn read only gives a stale answer,
+ * and the next probe fixes it. */
 static inline void platform_hw_capabilities(int *ir_tx, int *ir_rx, int *rf, int *bt) {
     static time_t at;
     static int c_tx, c_rx, c_rf, c_bt;
@@ -221,8 +227,9 @@ static inline void platform_hw_capabilities(int *ir_tx, int *ir_rx, int *rf, int
 /* The dongle's firmware version as hub_rf.service last read it (flash_rf_dongle.sh
  * --record-version), else what is plugged in */
 static inline const char *platform_rf_version(char *out, size_t out_len) {
-    char buf[64] = "";
-    FILE *f = fopen(PLATFORM_DATA_DIR "/rf_dongle_version", "re");
+    char buf[64] = "", path[300];
+    snprintf(path, sizeof(path), "%s/rf_dongle_version", PLATFORM_DATA_DIR);
+    FILE *f = fopen(path, "re");
     if (f) {
         if (!fgets(buf, sizeof(buf), f)) buf[0] = '\0';
         fclose(f);
@@ -233,41 +240,40 @@ static inline const char *platform_rf_version(char *out, size_t out_len) {
     return out;
 }
 
-/* The adapter hub_btstack takes (hub_btstack_run.sh: bt_hci_dev.conf, else BT_HCI_DEV, else hci0)
- * and its bus */
+/* 1 when a sysfs device path runs through a USB bus (".../usb1/1-1/1-1:1.0"), not, for example,
+ * a UART (".../serial0/serial0-0") */
+static inline int platform_on_usb_(const char *path) {
+    for (const char *p = path; (p = strstr(p, "/usb")) != NULL; p += 4)
+        if (isdigit((unsigned char)p[4])) return 1;
+    return 0;
+}
+
+/* The adapter hub_btstack takes, from /data/harmony/bt_hci_dev.conf (else hci0), and its bus.
+ * BT_HCI_DEV set for hub_btstack alone (a drop-in) is not seen here, in hub_daemon: the file is
+ * the setting that both read (docs/other-boards.md). */
 static inline const char *platform_bt_version(char *out, size_t out_len) {
-    char raw[32] = "", hci[16];
-    FILE *f = fopen(PLATFORM_DATA_DIR "/bt_hci_dev.conf", "re");
+    char raw[32] = "", hci[16], path[300], *real;
+    snprintf(path, sizeof(path), "%s/bt_hci_dev.conf", PLATFORM_DATA_DIR);
+    FILE *f = fopen(path, "re");
     if (f) {
         if (!fgets(raw, sizeof(raw), f)) raw[0] = '\0';
         fclose(f);
         raw[strcspn(raw, "\r\n \t")] = '\0';
     }
-    const char *env = getenv("BT_HCI_DEV");
-    const char *src = raw[0] ? raw : (env && env[0]) ? env : "hci0";
+    const char *src = raw[0] ? raw : "hci0";
     if (strncmp(src, "hci", 3) == 0) src += 3;
     snprintf(hci, sizeof(hci), "hci%d", isdigit((unsigned char)src[0]) ? atoi(src) : 0);
-    char path[300], link[256];
+    /* the device link names only the parent ("../../../1-1.3:1.0"): the bus is in its real path */
     snprintf(path, sizeof(path), "%s/%s/device", PLATFORM_SYS_BT, hci);
-    ssize_t n = readlink(path, link, sizeof(link) - 1);
-    if (n < 0) {
+    if ((real = realpath(path, NULL)) == NULL) {
         snprintf(out, out_len, "%s", platform_has_bt_() ? "BTstack (adapter not found)" : "Not detected");
         return out;
     }
-    link[n] = '\0';
-    snprintf(out, out_len, "BTstack (%s, %s)", hci, strstr(link, "usb") ? "USB" : "internal");
+    snprintf(out, out_len, "BTstack (%s, %s)", hci, platform_on_usb_(real) ? "USB" : "internal");
+    free(real);
     return out;
 }
 
-static inline const char *platform_arch(char *out, size_t out_len) {
-    struct utsname u;
-    const char *m = uname(&u) == 0 && u.machine[0] ? u.machine : "linux";
-    size_t n = strlen(m);
-    if (!out_len) return out;
-    if (n >= out_len) n = out_len - 1;
-    memcpy(out, m, n);
-    out[n] = '\0';
-    return out;
-}
+/* platform_arch: core's default (uname) */
 
 #endif /* HARMONY_NG_LINUX_PLATFORM_H */

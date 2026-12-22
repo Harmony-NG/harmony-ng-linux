@@ -7,11 +7,19 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-/* the hardware probes look in a fake /dev, /sys/class/bluetooth and /data/harmony, every call */
-#define HW_ROOT "/tmp/hng_platform_hw_test"
-#define PLATFORM_DEV_DIR HW_ROOT "/dev"
-#define PLATFORM_SYS_BT HW_ROOT "/bt"
-#define PLATFORM_DATA_DIR HW_ROOT "/data"
+/* the hardware probes look in a fake /dev, /sys/class/bluetooth and /data/harmony, every call,
+ * under a root of this run's own (s_hw, set in main) */
+static char s_hw[64];
+static const char *s_hw_dir(const char *sub) {
+    static char dirs[3][128];
+    static int i;
+    char *d = dirs[i++ % 3];
+    snprintf(d, sizeof(dirs[0]), "%s%s", s_hw, sub);
+    return d;
+}
+#define PLATFORM_DEV_DIR (s_hw_dir("/dev"))
+#define PLATFORM_SYS_BT (s_hw_dir("/sys/class/bluetooth"))
+#define PLATFORM_DATA_DIR (s_hw_dir("/data"))
 #define PLATFORM_CAPS_TTL 0
 #include "platform_linux.h"
 
@@ -31,41 +39,58 @@ static const char *iface(void) {
     return platform_wifi_iface_in(s_root, out, sizeof(out));
 }
 
-static void sh(const char *cmd) { if (system(cmd) != 0) printf("failed: %s\n", cmd); }
+static void sh(const char *fmt, const char *arg) {
+    char cmd[512];
+    snprintf(cmd, sizeof(cmd), fmt, arg, arg, arg, arg, arg, arg);
+    if (system(cmd) != 0) printf("failed: %s\n", cmd);
+}
 
 static void hw_tests(void) {
     int tx, rx, rf, bt;
-    char buf[96];
-    sh("rm -rf " HW_ROOT " && mkdir -p " HW_ROOT "/dev " HW_ROOT "/bt " HW_ROOT "/data " HW_ROOT "/usb1/1-1");
-    unsetenv("RF_SPI_DEV"); unsetenv("BT_HCI_DEV");
-    setenv("HARMONY_LIRC_TX", HW_ROOT "/dev/lirc-tx", 1);
-    setenv("HARMONY_LIRC_RX", HW_ROOT "/dev/lirc-rx", 1);
+    char buf[96], env[160];
+    const char *R = s_hw;
+    sh("rm -rf '%s' && mkdir -p '%s/dev' '%s/sys/class/bluetooth' '%s/data'", R);
+    unsetenv("BT_HCI_DEV");
+    snprintf(env, sizeof(env), "%s/dev/lirc-tx", R); setenv("HARMONY_LIRC_TX", env, 1);
+    snprintf(env, sizeof(env), "%s/dev/lirc-rx", R); setenv("HARMONY_LIRC_RX", env, 1);
     platform_hw_capabilities(&tx, &rx, &rf, &bt);
     CHECK(!tx && !rx && !rf && !bt, "nothing there: no IR (HARMONY_LIRC_* name missing devices), RF or Bluetooth");
     CHECK(strcmp(platform_rf_version(buf, sizeof(buf)), "Not detected") == 0, "no radio: Not detected (%s)", buf);
     CHECK(strcmp(platform_bt_version(buf, sizeof(buf)), "Not detected") == 0, "no adapter: Not detected (%s)", buf);
 
-    setenv("HARMONY_LIRC_TX", HW_ROOT "/dev/nothing," HW_ROOT "/dev/lirc-tx", 1);
-    sh("touch " HW_ROOT "/dev/lirc-tx " HW_ROOT "/dev/lirc-rx " HW_ROOT "/dev/harmony-rf");
-    sh("mkdir -p " HW_ROOT "/bt/hci0 " HW_ROOT "/bt/hci1 && ln -s ../usb1/1-1 " HW_ROOT "/bt/hci1/device");
+    snprintf(env, sizeof(env), "%s/dev/nothing,%s/dev/lirc-tx", R, R); setenv("HARMONY_LIRC_TX", env, 1);
+    sh("touch '%s/dev/lirc-tx' '%s/dev/lirc-rx' '%s/dev/harmony-rf'", R);
+    /* sysfs as it is: the class entry's device link is relative and names only the parent device;
+     * the bus is in the real path. hci0 the Pi's UART adapter, hci1 a USB dongle. */
+    sh("mkdir -p '%s/sys/devices/platform/soc/fe201000.serial/serial0/serial0-0'"
+       " '%s/sys/devices/platform/scb/fd500000.pcie/pci0000:00/0000:01:00.0/usb1/1-1/1-1.3/1-1.3:1.0'"
+       " '%s/sys/class/bluetooth/hci0' '%s/sys/class/bluetooth/hci1'", R);
+    sh("ln -s ../../../devices/platform/soc/fe201000.serial/serial0/serial0-0 '%s/sys/class/bluetooth/hci0/device'", R);
+    sh("ln -s ../../../devices/platform/scb/fd500000.pcie/pci0000:00/0000:01:00.0/usb1/1-1/1-1.3/1-1.3:1.0"
+       " '%s/sys/class/bluetooth/hci1/device'", R);
     platform_hw_capabilities(&tx, &rx, &rf, &bt);
     CHECK(tx && rx && rf && bt, "a named transmitter (second in the list) and receiver, the radio's link, an adapter");
     CHECK(strcmp(platform_rf_version(buf, sizeof(buf)), "nRF52840 dongle") == 0, "a radio, no recorded version (%s)", buf);
-    sh("printf '0.1.1\\n' > " HW_ROOT "/data/rf_dongle_version");
+    sh("printf '0.1.1\\n' > '%s/data/rf_dongle_version'", R);
     CHECK(strcmp(platform_rf_version(buf, sizeof(buf)), "nRF52840 dongle 0.1.1") == 0, "the recorded version (%s)", buf);
-    CHECK(strcmp(platform_bt_version(buf, sizeof(buf)), "BTstack (adapter not found)") == 0,
-          "hci0 selected but without a device link (%s)", buf);
-    sh("echo 1 > " HW_ROOT "/data/bt_hci_dev.conf");
+    CHECK(strcmp(platform_bt_version(buf, sizeof(buf)), "BTstack (hci0, internal)") == 0,
+          "hci0, the UART adapter: internal (%s)", buf);
+    sh("echo 1 > '%s/data/bt_hci_dev.conf'", R);
     CHECK(strcmp(platform_bt_version(buf, sizeof(buf)), "BTstack (hci1, USB)") == 0, "bt_hci_dev.conf 1: hci1 on USB (%s)", buf);
-    sh("rm " HW_ROOT "/data/bt_hci_dev.conf");
+    sh("rm '%s/data/bt_hci_dev.conf' && rm '%s/sys/class/bluetooth/hci0/device'", R);
     setenv("BT_HCI_DEV", "hci1", 1);
-    CHECK(strcmp(platform_bt_version(buf, sizeof(buf)), "BTstack (hci1, USB)") == 0, "BT_HCI_DEV hci1 (%s)", buf);
-    CHECK(platform_arch(buf, sizeof(buf))[0] && strcmp(buf, "mips (AR9330)") != 0, "the CPU from uname (%s)", buf);
-    sh("rm -rf " HW_ROOT);
+    CHECK(strcmp(platform_bt_version(buf, sizeof(buf)), "BTstack (adapter not found)") == 0,
+          "BT_HCI_DEV (hub_btstack's, not hub_daemon's) ignored: hci0, without a device link (%s)", buf);
+    unsetenv("BT_HCI_DEV");
+    CHECK(platform_on_usb_("/sys/devices/platform/soc/3f980000.usb/usb1/1-1/1-1:1.0") &&
+          !platform_on_usb_("/sys/devices/platform/soc/3f980000.usb") && !platform_on_usb_("/sys/devices/usbfoo"),
+          "USB only for a /usbN bus in the path");
+    sh("rm -rf '%s'", R);
 }
 
 int main(void) {
     snprintf(s_root, sizeof(s_root), "/tmp/hng_platform_test_%d", (int)getpid());
+    snprintf(s_hw, sizeof(s_hw), "/tmp/hng_platform_hw_test_%d", (int)getpid());
     mk("lo");
     printf("[-] platform %s, plugins %s\n", PLATFORM_NAME, PLATFORM_PLUGIN_ABI);
     CHECK(PLATFORM_OS_MANAGED == 1, "the OS owns the network, clock and updates");
