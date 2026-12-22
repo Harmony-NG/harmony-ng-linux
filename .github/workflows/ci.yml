@@ -100,6 +100,8 @@ jobs:
           # where the package comes from (the repository it was built in) and, from a tag, its release
           echo "$GITHUB_REPOSITORY" > dist/harmony-ng-linux/REPOSITORY
           case "$GITHUB_REF" in refs/tags/*) echo "$GITHUB_REF_NAME" > dist/harmony-ng-linux/RELEASE ;; esac
+          # hub_rf (RF remotes through a USB radio): built by a core with harmony-ng#953
+          if [ -f build/output/hub_rf ]; then cp build/output/hub_rf dist/harmony-ng-linux/; fi
           tar -czf harmony-ng-linux-${{ matrix.arch }}.tar.gz -C dist harmony-ng-linux
       - uses: actions/upload-artifact@v4
         with:
