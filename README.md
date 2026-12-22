@@ -14,10 +14,10 @@ Bluetooth, plugins, MQTT, Home Assistant and the web UI are harmony-ng's own.
   ([other boards](docs/other-boards.md#bluetooth-adapter)).
 - **Harmony RF remotes** (Harmony Elite, Companion) through an nRF52840 USB dongle in place of the
   Hub's CC2544 radio ([RF remotes](docs/rf-remotes.md)). Arrives with the next harmony-ng release.
-- **Plugins** from the plugin store's `linux-arm64`, `linux-armhf` and `linux-x86_64` builds. In
-  progress: an **HDMI-CEC** plugin that uses a Pi's HDMI port to control and read the power, volume
-  and input of the TV, receiver and players
-  ([harmony-ng-plugins#74](https://github.com/Harmony-NG/harmony-ng-plugins/pull/74)).
+- **Plugins** from the plugin store's `linux-arm64`, `linux-armhf` and `linux-x86_64` builds, and the
+  Linux-only **HDMI-CEC** plugin, which uses a Pi's HDMI port to control and read the power, volume
+  and input of the TV, receiver and players. It is not in the plugin store yet: install it from its
+  release ([HDMI-CEC](docs/raspberry-pi.md#hdmi-cec)).
 - **A ready Raspberry Pi image** for Raspberry Pi Imager, and a 3D-printable
   [Pi 3A+ case](3d-prints/).
 
@@ -70,7 +70,7 @@ Core keeps no Linux-specific code; changes core needs go there as pull requests.
 | IR | `/dev/i2s` | the kernel's LIRC devices (`/dev/lirc*`) |
 | Bluetooth | CSR8811 over BCSP | a controller over the HCI user channel: `hci0`, or another from the next harmony-ng release ² ([Bluetooth adapter](docs/other-boards.md#bluetooth-adapter)) |
 | RF remotes | CC2544 on SPI (`/dev/rfspi`) | an nRF52840 USB dongle (`/dev/harmony-rf`) from the next harmony-ng release ² ([RF remotes](docs/rf-remotes.md)) |
-| Plugins | all | the plugin store's `linux-arm64`, `linux-armhf` and `linux-x86_64` builds, and `"platform": "any"` ones. `ps5-wake`'s cold wake needs a CSR Bluetooth controller ([other boards](docs/other-boards.md#waking-a-playstation)) |
+| Plugins | all | the plugin store's `linux-arm64`, `linux-armhf` and `linux-x86_64` builds, and `"platform": "any"` ones. HDMI-CEC from its release ([HDMI-CEC](docs/raspberry-pi.md#hdmi-cec)). `ps5-wake`'s cold wake needs a CSR Bluetooth controller ([other boards](docs/other-boards.md#waking-a-playstation)) |
 
 ¹ From the first harmony-ng release with harmony-ng#960 (in review): until then the update routes
 answer 501, and the `get.sh` line updates.
