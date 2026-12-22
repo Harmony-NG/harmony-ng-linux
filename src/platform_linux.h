@@ -12,11 +12,21 @@
  * below). Everything else (activities, devices, IR, Bluetooth, plugins, the web UI) is the same as
  * on a Hub. */
 
+#include <ctype.h>
 #include <dirent.h>
+#include <fcntl.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <sys/utsname.h>
+#include <time.h>
+#include <unistd.h>
+#ifdef __linux__
+#include <linux/lirc.h>
+#endif
 
 #define PLATFORM_NAME "linux"
 #define PLATFORM_OS_MANAGED 1
@@ -109,6 +119,155 @@ static inline int platform_route_unavailable(const char *method, const char *pat
     /* scan, setup or disable of a USB disk: usb_storage.sh moves the Hub's flash data to it */
     if (strcmp(path, "/api/usb-storage") == 0 && strcmp(method, "GET") != 0) return 1;
     return 0;
+}
+
+/* ---- The hardware and versions /api/system-info and /api/update-status report ---- */
+
+#define PLATFORM_HAS_HW_CAPABILITIES 1
+#define PLATFORM_HAS_RF_VERSION 1
+#define PLATFORM_HAS_BT_VERSION 1
+#define PLATFORM_HAS_ARCH 1
+
+#ifndef PLATFORM_DEV_DIR
+#define PLATFORM_DEV_DIR "/dev"
+#endif
+#ifndef PLATFORM_SYS_BT
+#define PLATFORM_SYS_BT "/sys/class/bluetooth"
+#endif
+#ifndef PLATFORM_DATA_DIR
+#define PLATFORM_DATA_DIR "/data/harmony"
+#endif
+/* how long a capability probe holds (system-info polled by the web UI opens every /dev/lirc*) */
+#ifndef PLATFORM_CAPS_TTL
+#define PLATFORM_CAPS_TTL 30
+#endif
+
+/* 1 when one of a comma-separated list of paths exists */
+static inline int platform_any_path_(const char *list) {
+    char buf[256];
+    snprintf(buf, sizeof(buf), "%s", list);
+    for (char *save = NULL, *p = strtok_r(buf, ",", &save); p; p = strtok_r(NULL, ",", &save)) {
+        while (*p == ' ') p++;
+        if (*p && access(p, F_OK) == 0) return 1;
+    }
+    return 0;
+}
+
+/* IR send and learn as ir_lirc.c finds them: HARMONY_LIRC_TX / HARMONY_LIRC_RX when set (and the
+ * device they name is there), else a /dev/lirc* that can send / receive */
+static inline void platform_probe_lirc_(int *tx, int *rx) {
+    const char *env_tx = getenv("HARMONY_LIRC_TX"), *env_rx = getenv("HARMONY_LIRC_RX");
+    int want_tx = !(env_tx && env_tx[0]), want_rx = !(env_rx && env_rx[0]);
+    *tx = want_tx ? 0 : platform_any_path_(env_tx);
+    *rx = want_rx ? 0 : platform_any_path_(env_rx);
+    if (!want_tx && !want_rx) return;
+    DIR *d = opendir(PLATFORM_DEV_DIR);
+    if (!d) return;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL && ((want_tx && !*tx) || (want_rx && !*rx))) {
+        if (strncmp(de->d_name, "lirc", 4) != 0 || !isdigit((unsigned char)de->d_name[4])) continue;
+        char path[300];
+        snprintf(path, sizeof(path), "%s/%s", PLATFORM_DEV_DIR, de->d_name);
+#if defined(__linux__) && defined(LIRC_GET_FEATURES)
+        int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) continue;
+        unsigned int feats = 0;
+        if (ioctl(fd, LIRC_GET_FEATURES, &feats) == 0) {
+            if (want_tx && (feats & LIRC_CAN_SEND_PULSE)) *tx = 1;
+            if (want_rx && (feats & LIRC_CAN_REC_MODE2)) *rx = 1;
+        }
+        close(fd);
+#endif
+    }
+    closedir(d);
+}
+
+/* any hciN in /sys/class/bluetooth */
+static inline int platform_has_bt_(void) {
+    DIR *d = opendir(PLATFORM_SYS_BT);
+    if (!d) return 0;
+    int found = 0;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL && !found)
+        found = strncmp(de->d_name, "hci", 3) == 0 && isdigit((unsigned char)de->d_name[3]);
+    closedir(d);
+    return found;
+}
+
+/* the RF radio: RF_SPI_DEV (hub_rf.service: /dev/harmony-rf), else the udev rule's link */
+static inline int platform_has_rf_(void) {
+    const char *rf_dev = getenv("RF_SPI_DEV");
+    if (rf_dev && rf_dev[0] && access(rf_dev, F_OK) == 0) return 1;
+    return access(PLATFORM_DEV_DIR "/harmony-rf", F_OK) == 0;
+}
+
+static inline void platform_hw_capabilities(int *ir_tx, int *ir_rx, int *rf, int *bt) {
+    static time_t at;
+    static int c_tx, c_rx, c_rf, c_bt;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (!at || now.tv_sec - at >= PLATFORM_CAPS_TTL || PLATFORM_CAPS_TTL == 0) {
+        platform_probe_lirc_(&c_tx, &c_rx);
+        c_rf = platform_has_rf_();
+        c_bt = platform_has_bt_();
+        at = now.tv_sec ? now.tv_sec : 1;
+    }
+    if (ir_tx) *ir_tx = c_tx;
+    if (ir_rx) *ir_rx = c_rx;
+    if (rf) *rf = c_rf;
+    if (bt) *bt = c_bt;
+}
+
+/* The dongle's firmware version as hub_rf.service last read it (flash_rf_dongle.sh
+ * --record-version), else what is plugged in */
+static inline const char *platform_rf_version(char *out, size_t out_len) {
+    char buf[64] = "";
+    FILE *f = fopen(PLATFORM_DATA_DIR "/rf_dongle_version", "re");
+    if (f) {
+        if (!fgets(buf, sizeof(buf), f)) buf[0] = '\0';
+        fclose(f);
+        buf[strcspn(buf, "\r\n")] = '\0';
+    }
+    if (buf[0]) snprintf(out, out_len, "nRF52840 dongle %s", buf);
+    else snprintf(out, out_len, "%s", platform_has_rf_() ? "nRF52840 dongle" : "Not detected");
+    return out;
+}
+
+/* The adapter hub_btstack takes (hub_btstack_run.sh: bt_hci_dev.conf, else BT_HCI_DEV, else hci0)
+ * and its bus */
+static inline const char *platform_bt_version(char *out, size_t out_len) {
+    char raw[32] = "", hci[16];
+    FILE *f = fopen(PLATFORM_DATA_DIR "/bt_hci_dev.conf", "re");
+    if (f) {
+        if (!fgets(raw, sizeof(raw), f)) raw[0] = '\0';
+        fclose(f);
+        raw[strcspn(raw, "\r\n \t")] = '\0';
+    }
+    const char *env = getenv("BT_HCI_DEV");
+    const char *src = raw[0] ? raw : (env && env[0]) ? env : "hci0";
+    if (strncmp(src, "hci", 3) == 0) src += 3;
+    snprintf(hci, sizeof(hci), "hci%d", isdigit((unsigned char)src[0]) ? atoi(src) : 0);
+    char path[300], link[256];
+    snprintf(path, sizeof(path), "%s/%s/device", PLATFORM_SYS_BT, hci);
+    ssize_t n = readlink(path, link, sizeof(link) - 1);
+    if (n < 0) {
+        snprintf(out, out_len, "%s", platform_has_bt_() ? "BTstack (adapter not found)" : "Not detected");
+        return out;
+    }
+    link[n] = '\0';
+    snprintf(out, out_len, "BTstack (%s, %s)", hci, strstr(link, "usb") ? "USB" : "internal");
+    return out;
+}
+
+static inline const char *platform_arch(char *out, size_t out_len) {
+    struct utsname u;
+    const char *m = uname(&u) == 0 && u.machine[0] ? u.machine : "linux";
+    size_t n = strlen(m);
+    if (!out_len) return out;
+    if (n >= out_len) n = out_len - 1;
+    memcpy(out, m, n);
+    out[n] = '\0';
+    return out;
 }
 
 #endif /* HARMONY_NG_LINUX_PLATFORM_H */

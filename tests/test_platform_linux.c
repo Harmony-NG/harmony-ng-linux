@@ -1,11 +1,18 @@
 /* src/platform_linux.h: the Wi-Fi interface found in a fake /sys/class/net, the routes that change
  * the network, the kernel or a USB disk answering 501 while the ones that only report stay, the
  * update routes (answering only with HARMONY_LINUX_OTA: tests/run.sh builds this test both ways),
- * the update platform, source and release pages, and every name core's platform.h needs. */
+ * the update platform, source and release pages, the hardware capabilities and versions, and every
+ * name core's platform.h needs. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+/* the hardware probes look in a fake /dev, /sys/class/bluetooth and /data/harmony, every call */
+#define HW_ROOT "/tmp/hng_platform_hw_test"
+#define PLATFORM_DEV_DIR HW_ROOT "/dev"
+#define PLATFORM_SYS_BT HW_ROOT "/bt"
+#define PLATFORM_DATA_DIR HW_ROOT "/data"
+#define PLATFORM_CAPS_TTL 0
 #include "platform_linux.h"
 
 static int s_fail;
@@ -22,6 +29,39 @@ static void mk(const char *rel) {
 static const char *iface(void) {
     static char out[32];
     return platform_wifi_iface_in(s_root, out, sizeof(out));
+}
+
+static void sh(const char *cmd) { if (system(cmd) != 0) printf("failed: %s\n", cmd); }
+
+static void hw_tests(void) {
+    int tx, rx, rf, bt;
+    char buf[96];
+    sh("rm -rf " HW_ROOT " && mkdir -p " HW_ROOT "/dev " HW_ROOT "/bt " HW_ROOT "/data " HW_ROOT "/usb1/1-1");
+    unsetenv("RF_SPI_DEV"); unsetenv("BT_HCI_DEV");
+    setenv("HARMONY_LIRC_TX", HW_ROOT "/dev/lirc-tx", 1);
+    setenv("HARMONY_LIRC_RX", HW_ROOT "/dev/lirc-rx", 1);
+    platform_hw_capabilities(&tx, &rx, &rf, &bt);
+    CHECK(!tx && !rx && !rf && !bt, "nothing there: no IR (HARMONY_LIRC_* name missing devices), RF or Bluetooth");
+    CHECK(strcmp(platform_rf_version(buf, sizeof(buf)), "Not detected") == 0, "no radio: Not detected (%s)", buf);
+    CHECK(strcmp(platform_bt_version(buf, sizeof(buf)), "Not detected") == 0, "no adapter: Not detected (%s)", buf);
+
+    setenv("HARMONY_LIRC_TX", HW_ROOT "/dev/nothing," HW_ROOT "/dev/lirc-tx", 1);
+    sh("touch " HW_ROOT "/dev/lirc-tx " HW_ROOT "/dev/lirc-rx " HW_ROOT "/dev/harmony-rf");
+    sh("mkdir -p " HW_ROOT "/bt/hci0 " HW_ROOT "/bt/hci1 && ln -s ../usb1/1-1 " HW_ROOT "/bt/hci1/device");
+    platform_hw_capabilities(&tx, &rx, &rf, &bt);
+    CHECK(tx && rx && rf && bt, "a named transmitter (second in the list) and receiver, the radio's link, an adapter");
+    CHECK(strcmp(platform_rf_version(buf, sizeof(buf)), "nRF52840 dongle") == 0, "a radio, no recorded version (%s)", buf);
+    sh("printf '0.1.1\\n' > " HW_ROOT "/data/rf_dongle_version");
+    CHECK(strcmp(platform_rf_version(buf, sizeof(buf)), "nRF52840 dongle 0.1.1") == 0, "the recorded version (%s)", buf);
+    CHECK(strcmp(platform_bt_version(buf, sizeof(buf)), "BTstack (adapter not found)") == 0,
+          "hci0 selected but without a device link (%s)", buf);
+    sh("echo 1 > " HW_ROOT "/data/bt_hci_dev.conf");
+    CHECK(strcmp(platform_bt_version(buf, sizeof(buf)), "BTstack (hci1, USB)") == 0, "bt_hci_dev.conf 1: hci1 on USB (%s)", buf);
+    sh("rm " HW_ROOT "/data/bt_hci_dev.conf");
+    setenv("BT_HCI_DEV", "hci1", 1);
+    CHECK(strcmp(platform_bt_version(buf, sizeof(buf)), "BTstack (hci1, USB)") == 0, "BT_HCI_DEV hci1 (%s)", buf);
+    CHECK(platform_arch(buf, sizeof(buf))[0] && strcmp(buf, "mips (AR9330)") != 0, "the CPU from uname (%s)", buf);
+    sh("rm -rf " HW_ROOT);
 }
 
 int main(void) {
@@ -69,6 +109,8 @@ int main(void) {
           !platform_route_unavailable("GET", "/api/update-status"), "the routes that only report stay");
     CHECK(!platform_route_unavailable("POST", "/api/ir-send") && !platform_route_unavailable("GET", "/api/status") &&
           !platform_route_unavailable("POST", "/api/wifi-save/x"), "other routes stay, matched exactly");
+
+    hw_tests();
 
     char cmd[128];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", s_root);
