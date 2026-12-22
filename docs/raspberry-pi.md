@@ -49,6 +49,23 @@ A Pi 3, 3A+, 4 or 5 has Bluetooth on board, and hub_btstack uses it with nothing
 or 3A+ Wi-Fi and Bluetooth share one antenna: use 5 GHz Wi-Fi where you can. To use a USB adapter
 instead, see [Bluetooth adapter](other-boards.md#bluetooth-adapter).
 
+## HDMI-CEC
+
+The [hdmi-cec](https://github.com/Harmony-NG/harmony-ng-plugins/tree/main/hdmi-cec) plugin uses the
+Pi's HDMI port to control the TV, receiver and players on the HDMI chain, with their real power
+state and volume. It needs `/dev/cec0`, which Raspberry Pi OS has on every Pi with HDMI; other
+boards with a kernel CEC adapter work too.
+
+It is Linux only, and the plugin store does not list Linux-only plugins yet. Until it does:
+
+1. Download `hdmi-cec-plugin-linux-<arch>.tar.gz` for your CPU (`arm64` for the image) from the
+   [latest hdmi-cec release](https://github.com/Harmony-NG/harmony-ng-plugins/releases?q=hdmi-cec).
+2. On the web app's plugins page, open **Install another way**, then **Upload an archive**, and
+   choose the file.
+3. Follow the plugin's [setup](https://github.com/Harmony-NG/harmony-ng-plugins/tree/main/hdmi-cec#setup).
+
+An uploaded plugin is not updated from the store: upload the next release the same way.
+
 ## Case
 
 [3d-prints](../3d-prints/) has a 3D-printable case for a Pi 3A+, as `.3mf` and `.stl`, printed with

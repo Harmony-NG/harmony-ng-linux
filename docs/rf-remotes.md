@@ -2,8 +2,9 @@
 
 Harmony RF remotes (Harmony Elite, Companion) need a 2.4 GHz radio that talks like the Hub's CC2544.
 The [harmony-ng-rf-dongle](https://github.com/Harmony-NG/harmony-ng-rf-dongle) firmware turns an
-nRF52840 USB dongle (Nordic PCA10059 or a compatible one) into one; its README explains how to flash
-it. This works on any board, not only a Raspberry Pi.
+nRF52840 USB dongle (Nordic PCA10059 or a compatible one) into one. Take the DFU package from its
+[latest release](https://github.com/Harmony-NG/harmony-ng-rf-dongle/releases/latest); its
+[README](https://github.com/Harmony-NG/harmony-ng-rf-dongle#flash) explains how to flash it. This works on any board, not only a Raspberry Pi.
 
 `hub_rf` comes with core's harmony-ng#953, which is in harmony-ng's `main`: the first harmony-ng
 release with it brings `hub_rf` into this project's packages by itself. Until then a package has no
