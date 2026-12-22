@@ -9,11 +9,11 @@ On the board (64-bit or 32-bit Raspberry Pi OS, Debian 12 or newer), one line in
 release, and running it again updates to the newest one:
 
 ```sh
-curl -fsSL https://github.com/dwglazer/harmony-ng-linux/releases/latest/download/get.sh | sudo sh
+curl -fsSL https://github.com/Harmony-NG/harmony-ng-linux/releases/latest/download/get.sh | sudo sh
 ```
 
 It takes the package for the board's CPU (arm64, armhf or x86_64) from the
-[latest release](https://github.com/dwglazer/harmony-ng-linux/releases/latest), checks it against the
+[latest release](https://github.com/Harmony-NG/harmony-ng-linux/releases/latest), checks it against the
 release's `sha256sums.txt` and runs the package's `install/install.sh`, described below. Settings
 stay.
 

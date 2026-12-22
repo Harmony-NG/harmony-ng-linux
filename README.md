@@ -27,7 +27,7 @@ Bluetooth, plugins, MQTT, Home Assistant and the web UI are harmony-ng's own.
 open App Options and set the Content Repository to
 
 ```
-https://github.com/dwglazer/harmony-ng-linux/releases/latest/download/rpi-imager.json
+https://github.com/Harmony-NG/harmony-ng-linux/releases/latest/download/rpi-imager.json
 ```
 
 choose "harmony-ng" as the operating system, and enter the Wi-Fi network, user and hostname as usual.
@@ -38,7 +38,7 @@ After the first boot the web UI is at `http://<hostname>.local:8089/`. More:
 line installs the latest release, and running it again updates to the newest one:
 
 ```sh
-curl -fsSL https://github.com/dwglazer/harmony-ng-linux/releases/latest/download/get.sh | sudo sh
+curl -fsSL https://github.com/Harmony-NG/harmony-ng-linux/releases/latest/download/get.sh | sudo sh
 ```
 
 More: [Install](docs/install.md).
@@ -87,7 +87,7 @@ with the kernel's `rc-loopback` IR device and BlueZ's virtual Bluetooth controll
 hardware tests are on a Raspberry Pi 3A+, in a 3D-printed case.
 
 A possible future RISC-V Linux target, the ESP32-S31, is tracked in
-[discussion #7](https://github.com/dwglazer/harmony-ng-linux/discussions/7), for when boards and
+[discussion #7](https://github.com/Harmony-NG/harmony-ng-linux/discussions/7), for when boards and
 Espressif's Linux BSP mature.
 
 ## Documentation

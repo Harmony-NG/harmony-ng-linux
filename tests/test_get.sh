@@ -25,7 +25,7 @@ sh "$HERE/tools/release-assets.sh" "$T/rel" Example-Org/harmony-ng-linux >/dev/n
 G="$T/rel/get.sh"
 grep -q '^  REPO=${HARMONY_LINUX_REPO:-Example-Org/harmony-ng-linux}$' "$G" &&
   grep -q 'github.com/Example-Org/harmony-ng-linux/releases/latest/download/get.sh' "$G" &&
-  ! grep -q dwglazer "$G" && ok "get.sh defaults to the repository it is released from" ||
+  ! grep -q Harmony-NG/harmony-ng-linux "$G" && ok "get.sh defaults to the repository it is released from" ||
   bad "get.sh was not rewritten for its repository"
 (cd "$T/rel" && sha256sum -c sha256sums.txt >/dev/null 2>&1) && grep -q ' get.sh$' "$T/rel/sha256sums.txt" &&
   ok "sha256sums.txt covers the packages and get.sh" || bad "sha256sums.txt"

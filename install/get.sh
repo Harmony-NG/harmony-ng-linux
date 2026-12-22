@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install or update harmony-ng-linux from its latest GitHub release, in one line, on the board:
 #
-#   curl -fsSL https://github.com/dwglazer/harmony-ng-linux/releases/latest/download/get.sh | sudo sh
+#   curl -fsSL https://github.com/Harmony-NG/harmony-ng-linux/releases/latest/download/get.sh | sudo sh
 #
 # It picks the package for this CPU (arm64, armhf or x86_64), checks it against the release's
 # sha256sums.txt, and runs the package's install/install.sh, which downloads the matching web UI and
@@ -16,7 +16,7 @@ set -eu
 
 # all in main, called on the last line: a download cut short runs nothing
 main() {
-  REPO=${HARMONY_LINUX_REPO:-dwglazer/harmony-ng-linux}
+  REPO=${HARMONY_LINUX_REPO:-Harmony-NG/harmony-ng-linux}
   VERSION=${HARMONY_LINUX_VERSION:-latest}
   # test seams: a local release folder and a pretend CPU or user
   BASE=${HARMONY_LINUX_RELEASE_BASE:-}
