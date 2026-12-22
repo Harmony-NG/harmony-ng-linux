@@ -39,3 +39,9 @@ Waking a PlayStation from off (`ps5-wake`) borrows the console's controller addr
 controllers cannot take. A USB dongle with a CSR8510 chip (USB ID `0a12:0001`, for example the TP-Link
 UB400) can: choose it as [above](#bluetooth-adapter). Tested on an S905X3 box with a UB400 as `hci1`.
 That needs a ps5-wake newer than 1.2.0.
+
+## Board guides & network failover
+
+- **X96 Air P3 (Amlogic S905X3, Debian Trixie):** [TV box install guide](tv-box-x96-air.md).
+- **Ethernet / Wi-Fi auto-failover (same static IP):** run `tools/setup_failover.sh` (opt-in NetworkManager dispatcher helper). Example:
+  `sudo ./tools/setup_failover.sh --eth eth0 --wifi wlan0 --ip 192.168.1.50/24 --gw 192.168.1.1 --dry-run`

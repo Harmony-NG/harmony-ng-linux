@@ -15,6 +15,8 @@ release with it brings `hub_rf` into this project's packages by itself. Until th
   `hub_rf.service`. The rule names the dongle `/dev/harmony-rf` and starts `hub_rf` when it is
   plugged in; unplugging stops it.
 - `hub_rf` uses the dongle through `RF_SPI_DEV=/dev/harmony-rf`.
+- To flash or update the dongle firmware automatically (and record the installed version in
+  `/data/harmony/rf_dongle_version`), run: `sudo ./tools/flash_rf_dongle.sh` (supports `--dry-run`).
 
 ## Pairing
 
