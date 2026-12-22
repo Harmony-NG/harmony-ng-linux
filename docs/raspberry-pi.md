@@ -7,7 +7,7 @@ Each release has a ready image: Raspberry Pi OS Lite (64-bit) with harmony-ng in
 set the Content Repository to
 
 ```
-https://github.com/dwglazer/harmony-ng-linux/releases/latest/download/rpi-imager.json
+https://github.com/Harmony-NG/harmony-ng-linux/releases/latest/download/rpi-imager.json
 ```
 
 then choose "harmony-ng" as the operating system. Imager asks for the Wi-Fi network, user and

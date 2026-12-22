@@ -68,7 +68,7 @@ step then produces the token.
 
 ## Where the project's address is written
 
-The repository is planned to move from `dwglazer/harmony-ng-linux` into the Harmony-NG organization.
+The repository moved from `dwglazer/harmony-ng-linux` into the Harmony-NG organization on 2026-12-22.
 Most of the project does not write down its own address:
 
 - **Release workflow:** CI takes the address from `$GITHUB_REPOSITORY`.
@@ -76,40 +76,28 @@ Most of the project does not write down its own address:
     line.
   - Each package records it in `REPOSITORY`.
   - The release notes link to it.
-
-  A release made after the move points at the new address with nothing to change.
-- **The address is written by hand in only two places**, both to be changed after the move:
+- **The address is written by hand in only two places:**
   - `install/get.sh`: the `REPO=${HARMONY_LINUX_REPO:-...}` default, which only a `get.sh` taken from
     the source tree uses;
   - `README.md` and `docs/`: the install line, the Imager URL and the links.
-- **Core** is already the organization's: the submodule URL and the web UI downloads use
+- **Core** is the organization's too: the submodule URL and the web UI downloads use
   `Harmony-NG/harmony-ng`.
 
-`git grep dwglazer` lists every place that names the old address.
+## The move into the organization
 
-## Moving the repository into the organization
-
-1. **Transfer.** The owner opens Settings → General → Transfer and picks Harmony-NG. An organization
-   owner accepts.
-   - GitHub then redirects the old address to the new one: web pages, `git clone` and release
-     downloads, including `releases/latest/download/get.sh`. One-line installs already written down
-     keep working.
-   - The redirect only lasts while nothing new takes the old name. Never create or fork a repository
-     called `harmony-ng-linux` under `dwglazer` again.
-2. **Update the hand-written addresses in one PR:**
-   - `git grep -l dwglazer/harmony-ng-linux | xargs sed -i 's|dwglazer/harmony-ng-linux|Harmony-NG/harmony-ng-linux|g'`
-   - then `tests/run.sh`.
-3. **Check the settings that should move with the repository.** If one didn't, set it again:
-   - the `main` ruleset (no deletion or force push; required checks `build-test (arm64)`,
-     `build-test (armhf)` and `build-test (x86_64)`; no bypass);
-   - auto-delete of head branches;
-   - Actions enabled, and Actions approval for pull requests from forks.
-4. **Replace `RELEASE_BOT_TOKEN`** with an organization GitHub App (see above), and check that the
-   secret is still there.
-5. **Make a release** (the next `-N` on the same core). Its `get.sh` and packages name the new
-   address.
-6. **Update local checkouts:**
-   `git remote set-url origin https://github.com/Harmony-NG/harmony-ng-linux.git`
+- GitHub redirects the old address to the new one: web pages, `git clone` and release downloads,
+  including `releases/latest/download/get.sh`. One-line installs and Imager content repository URLs
+  written down before the move keep working.
+- The redirect only lasts while nothing new takes the old name. Never create or fork a repository
+  called `harmony-ng-linux` under `dwglazer` again.
+- The settings moved with the repository and were checked after the move: the `main` ruleset (no
+  deletion or force push; required checks `build-test (arm64)`, `build-test (armhf)` and
+  `build-test (x86_64)`; no bypass), auto-merge, auto-delete of head branches, the workflows and
+  `RELEASE_BOT_TOKEN`.
+- **Still to do:** replace `RELEASE_BOT_TOKEN`, still a personal token, with an organization GitHub
+  App ([above](#the-release-token-one-time)).
+- A local checkout from before the move:
+  `git remote set-url origin https://github.com/Harmony-NG/harmony-ng-linux.git`
 
 ## Online updates (PR #10, not merged yet)
 

@@ -16,7 +16,7 @@ sudo apt install build-essential git file
 ## Build and test
 
 ```sh
-git clone --recurse-submodules https://github.com/dwglazer/harmony-ng-linux.git
+git clone --recurse-submodules https://github.com/Harmony-NG/harmony-ng-linux.git
 cd harmony-ng-linux
 ./build.sh                                # host gcc
 CC=aarch64-linux-gnu-gcc ./build.sh       # cross compiler
