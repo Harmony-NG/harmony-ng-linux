@@ -9,6 +9,9 @@ Environment=RF_SPI_DEV=/dev/harmony-rf
 # The Hub's Pair button: none here (event0 may be a keyboard). A board with one sets its node
 # in a drop-in (systemctl edit hub_rf): Environment=RF_PAIR_BUTTON_DEV=/dev/input/eventN
 Environment=RF_PAIR_BUTTON_DEV=none
+# the version the dongle runs, into /data/harmony/rf_dongle_version (system-info shows it); "-": a
+# dongle that does not answer leaves the file as it is and hub_rf starts anyway
+ExecStartPre=-/data/harmony/bin/flash_rf_dongle.sh --record-version
 ExecStart=/data/harmony/bin/hub_rf
 Restart=always
 RestartSec=5

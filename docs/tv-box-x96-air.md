@@ -70,21 +70,44 @@ Use an nRF52840 USB dongle flashed with `harmony-ng-rf-dongle` firmware. You can
 automatically with:
 
 ```sh
-sudo ./tools/flash_rf_dongle.sh
+sudo /data/harmony/bin/flash_rf_dongle.sh
 ```
+
+It needs `nrfutil` (see [RF remotes](rf-remotes.md#setup)).
 
 See [RF remotes](rf-remotes.md).
 
 ## Ethernet / Wi-Fi auto-failover (same static IP)
 
 If your TV box has both Ethernet and Wi-Fi and you want automatic failover keeping the same static
-IP (matching Harmony Hub behavior), run the opt-in NetworkManager setup helper:
+IP (matching Harmony Hub behavior), use the opt-in NetworkManager setup helper.
+
+First set both NetworkManager connections to bring their interface up without an IPv4 address or
+default route of their own, so that the helper's shared address is the only one (with DHCP or a
+static address on both, NetworkManager adds a second address and default route to each interface):
 
 ```sh
-sudo ./tools/setup_failover.sh --eth eth0 --wifi wlan0 --ip 192.168.1.50/24 --gw 192.168.1.1 --dry-run
+nmcli connection show                                   # the names of the two connections
+sudo nmcli connection modify "Wired connection 1" ipv4.method disabled ipv6.method disabled connection.autoconnect yes
+sudo nmcli connection modify "<your Wi-Fi>"       ipv4.method disabled ipv6.method disabled connection.autoconnect yes
 ```
 
-Remove `--dry-run` to apply.
+Wi-Fi stays connected as a standby while Ethernet holds the address. Then install the helper:
+
+```sh
+sudo /data/harmony/bin/setup_failover.sh --eth eth0 --wifi wlan0 --ip 192.168.1.50/24 --gw 192.168.1.1 --dry-run
+```
+
+Remove `--dry-run` to apply. The helper moves only the address and the default route, not DNS: with
+IPv4 disabled on both connections, give NetworkManager its DNS servers globally (a file in
+`/etc/NetworkManager/conf.d/` with a `[global-dns-domain-*]` section and `servers=`), or write them
+to `/etc/resolv.conf`. To remove the helper:
+
+```sh
+sudo /data/harmony/bin/setup_failover.sh --uninstall
+```
+
+and set the connections back to `ipv4.method auto` (or their static address).
 
 ## After install
 

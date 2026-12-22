@@ -5,6 +5,7 @@
 #   tests/test_get.sh           the one-line install (install/get.sh, tools/release-assets.sh)
 #   tests/test_wifi.sh          the image's Wi-Fi from Imager (image/harmony-ng-wifi.py)
 #   tests/test_release_tools.sh the release automation's decisions (tools/release-lib.sh)
+#   tests/test_linux_tools.sh   the opt-in helpers (install/flash_rf_dongle.sh, install/setup_failover.sh)
 #   tests/test_update.sh        online updates end to end: a release published by tools/ota-publish.sh,
 #                               installed by install/update.sh
 # and that every file descriptor src/ opens is close-on-exec (plugins are children of hub_daemon).
@@ -49,6 +50,8 @@ sh "$HERE/tests/test_get.sh" || fail=1
 sh "$HERE/tests/test_wifi.sh" || fail=1
 # the release automation's decisions (tools/release-lib.sh)
 sh "$HERE/tests/test_release_tools.sh" || fail=1
+# the opt-in helpers: argument checks and dry runs
+bash "$HERE/tests/test_linux_tools.sh" || fail=1
 # online updates (tools/ota-publish.sh, install/update.sh), built with the host compiler (HOSTCC)
 sh "$HERE/tests/test_update.sh" || fail=1
 
