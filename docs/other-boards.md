@@ -38,7 +38,7 @@ always takes `hci0`.
 Waking a PlayStation from off (`ps5-wake`) borrows the console's controller address, which most
 controllers cannot take. A USB dongle with a CSR8510 chip (USB ID `0a12:0001`, for example the TP-Link
 UB400) can: choose it as [above](#bluetooth-adapter). Tested on an S905X3 box with a UB400 as `hci1`.
-That needs a ps5-wake newer than 1.2.0.
+That needs ps5-wake 1.4.0 or newer, from the plugin store.
 
 ## Board guides & network failover
 
