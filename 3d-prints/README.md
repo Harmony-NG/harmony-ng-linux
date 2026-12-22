@@ -2,8 +2,8 @@
 
 A case for a Raspberry Pi 3 Model A+ running harmony-ng-linux. V1 to V4 have brackets in the lid for
 an IR LED and a 38 kHz IR receiver, wired to the GPIO pins as in
-[Raspberry Pi wiring](../README.md#raspberry-pi-wiring). V5 is a low, plain case with no IR
-brackets, for a [USB IR device](../README.md#boards-without-gpio-usb-and-built-in-ir) or a build
+[Raspberry Pi wiring](../docs/raspberry-pi.md#ir-wiring). V5 is a low, plain case with no IR
+brackets, for a [USB IR device](../docs/other-boards.md#ir-without-gpio-usb-and-built-in-receivers) or a build
 without IR.
 
 Each part is here as `.3mf` and `.stl`, laid flat on the face it prints on, with no supports needed.

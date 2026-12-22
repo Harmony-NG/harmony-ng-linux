@@ -33,7 +33,7 @@ main() {
     armv7l|armv8l|armhf) ARCH=armhf ;;
     x86_64|amd64) ARCH=x86_64 ;;
     armv6l|armv5*) die "$MACH is not supported: the armhf build needs an ARMv7 CPU or newer (a Pi 2 or newer; not a Pi Zero, Zero W or Pi 1)." ;;
-    *) die "No package for this CPU ($MACH): arm64, armhf (ARMv7+) and x86_64 only. Build it from source instead (README)." ;;
+    *) die "No package for this CPU ($MACH): arm64, armhf (ARMv7+) and x86_64 only. Build it from source instead (docs/building.md)." ;;
   esac
 
   if [ -z "$BASE" ]; then
