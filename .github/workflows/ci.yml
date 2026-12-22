@@ -34,6 +34,8 @@ jobs:
     env:
       CC: ${{ matrix.cc || 'gcc' }}
       RUN: ${{ matrix.run }}
+      # a release tag (v4.0.1-2): the build reports its release number to online updates (build.sh)
+      HARMONY_RELEASE: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
     runs-on: ${{ matrix.runner }}
     steps:
       # before the checkout: without git in the container it downloads the tree without submodules
@@ -70,15 +72,16 @@ jobs:
         run: ./build.sh
       - name: Check the binaries
         run: |
-          file build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/lib/libbearssl.so.0
+          file build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/hub_ota_verify build/output/lib/libbearssl.so.0
           file build/output/hub_daemon | grep -q '${{ matrix.arch == 'armhf' && 'ELF 32-bit LSB.*ARM' || matrix.arch == 'arm64' && 'ELF 64-bit LSB.*aarch64' || 'ELF 64-bit LSB.*x86-64' }}'
           strings build/output/hub_daemon | grep -q linux-${{ matrix.arch }}
           echo "CORE_VERSION: $(cat build/output/CORE_VERSION)"
+          echo "online updates: $(cat build/output/OTA_PLATFORM 2>/dev/null || echo 'none (core without harmony-ng#960)')"
       - name: Check the glibc versions needed
         run: |
           # every program must start on glibc 2.36 (Debian 12, Raspberry Pi OS 12)
           need=$(readelf --dyn-syms -W build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack \
-            build/output/lib/libbearssl.so.0 | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -uV | tail -1)
+            build/output/hub_ota_verify build/output/lib/libbearssl.so.0 | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -uV | tail -1)
           echo "newest glibc symbol: $need"
           [ "$(printf '%s\nGLIBC_2.36\n' "$need" | sort -V | tail -1)" = GLIBC_2.36 ]
       # a release tag is core's tag and this project's revision of it: v4.0.1-1, v4.0.1-2, ...
@@ -96,7 +99,10 @@ jobs:
       - name: Package
         run: |
           mkdir -p dist/harmony-ng-linux
-          cp -R build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/CORE_VERSION build/output/lib install dist/harmony-ng-linux/
+          cp -R build/output/hub_daemon build/output/hub_fetch build/output/hub_btstack build/output/hub_ota_verify \
+            build/output/CORE_VERSION build/output/lib install dist/harmony-ng-linux/
+          # the update platform, when the build has online updates (a release publishes its update folder)
+          if [ -f build/output/OTA_PLATFORM ]; then cp build/output/OTA_PLATFORM dist/harmony-ng-linux/; fi
           # where the package comes from (the repository it was built in) and, from a tag, its release
           echo "$GITHUB_REPOSITORY" > dist/harmony-ng-linux/REPOSITORY
           case "$GITHUB_REF" in refs/tags/*) echo "$GITHUB_REF_NAME" > dist/harmony-ng-linux/RELEASE ;; esac
@@ -167,7 +173,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # core/: the signing tool for the online update folders (core/tools/ota_sign.c)
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: actions/download-artifact@v4
         with:
           pattern: harmony-ng-linux-*
@@ -198,6 +207,29 @@ jobs:
             dist/harmony-ng-linux-pi-arm64.img.xz dist/rpi-imager.json \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "harmony-ng-linux $GITHUB_REF_NAME" \
             --notes-file notes.md --generate-notes
+      # Online updates (install/update.sh): each platform's signed folder on the ota branch, which
+      # holds the newest release only (one commit, replaced). Signed with the organization's Linux key.
+      - name: Online update folders
+        env:
+          OTA_SIGNING_KEY: ${{ secrets.OTA_LINUX_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$OTA_SIGNING_KEY" ]; then
+            echo "::warning::OTA_LINUX_SIGNING_KEY is not available: no online update for $GITHUB_REF_NAME"
+            exit 0
+          fi
+          sh tools/ota-publish.sh dist "$GITHUB_REF_NAME" ota
+          if [ -z "$(ls ota)" ]; then
+            echo "::warning::no package of $GITHUB_REF_NAME has online updates (core without harmony-ng#960)"
+            exit 0
+          fi
+          cd ota
+          git init -q -b ota
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "ota: $GITHUB_REF_NAME"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ota
+          echo "online update folders published: $(ls | tr '\n' ' ')"
       # Pi images (about 600 MB each) stay on the newest 3 releases only
       - name: Prune old Pi images
         env:

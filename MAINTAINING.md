@@ -99,17 +99,36 @@ Most of the project does not write down its own address:
 - A local checkout from before the move:
   `git remote set-url origin https://github.com/Harmony-NG/harmony-ng-linux.git`
 
-## Online updates (PR #10, not merged yet)
+## Online updates
 
-The web UI's updates need three things:
-- the organization's Linux-only signing key, as an organization secret that this repository can use;
-- core with Harmony-NG/harmony-ng#934;
-- update folders published from the release workflow.
+The web UI's update page installs releases with `install/update.sh` (`/data/harmony/update.sh`, which
+hub_daemon runs), as a Hub does with its own.
 
-When that PR is finished, its default update URL must come from `$GITHUB_REPOSITORY` at build time, as
-`get.sh` does, not from an address written in `src/platform_linux.h` or `install/update.sh`.
-
-Core compares a candidate version against its own built-in version (`4.0.1`) and ignores anything
-after a `-`. So with core as it is, a new revision of the same core (`v4.0.1-2` over `v4.0.1-1`)
-installs with `get.sh` but is not offered as an online update. Offering it needs a small core change
-that tells core about the revision.
+- **What a release publishes.** The release job runs `tools/ota-publish.sh`: for each package built
+  with online updates, a folder `linux-<arch>/` on the `ota` branch with `VERSION` (`4.0.1-2`), the
+  package, the web UI of its core release, `manifest.json` (`version` 4.0.1, `release` 4.0.1-2,
+  `platform` linux-<arch> and the SHA-256 of both files) and `manifest.json.sig`. The branch holds the
+  newest release only: one commit, replaced by each release.
+- **Signing.** The organization secret `OTA_LINUX_SIGNING_KEY` (this repository only) signs the
+  manifests. Its public key is `src/ota_pubkey.txt`, built into `hub_ota_verify`; core's
+  `ota_keys.h` never has it, so a Hub never trusts a Linux release, and a Linux build only takes a
+  manifest for its own `linux-<arch>`. `ota-publish.sh` refuses a secret whose public key is not
+  `src/ota_pubkey.txt`. Without the secret a release is published without online update folders,
+  with a warning. The organization keeps a private copy of the secret.
+- **Where a box looks.** `build.sh` builds the repository it runs in (`$GITHUB_REPOSITORY`) into the
+  programs: the `ota` branch of that repository (`hub_ota_verify --source`) and its release pages.
+  Nothing names the address by hand.
+- **Versions.** A release tag's build gets its release number (`HARMONY_RELEASE` → core's
+  `PLATFORM_OTA_REVISION`), so hub_daemon offers 4.0.1-2 over 4.0.1-1, and 4.0.2-1 over both
+  (harmony-ng#960). `/data/harmony/VERSION` holds the installed release.
+- **The core it needs.** `build.sh` turns online updates on only when core takes a host build's
+  release number (`ota_source.h`, harmony-ng#960; the update platform and source came with #934).
+  With an older core the update routes answer 501, `hub_ota_verify` accepts nothing, the package
+  has no `OTA_PLATFORM`, and a release publishes no update folders.
+- **An update.** `update.sh` verifies the manifest and both files, waits for an activity switch to
+  end, keeps the installed files in `/data/harmony/.rollback`, installs the new ones (programs,
+  scripts, systemd units, hub_rf with its unit and udev rule, the web UI) and restarts the services.
+  When hub_daemon does not answer with the new version within 90 s, the old files go back.
+- **Tests.** `tests/test_update.sh` publishes test releases with `ota-publish.sh` and a test key and
+  installs them with `update.sh`. It is skipped with a core without #960; `HARMONY_CORE=<core
+  checkout> tests/test_update.sh` runs it against another core.

@@ -63,7 +63,7 @@ Core keeps no Linux-specific code; changes core needs go there as pull requests.
 | Wi-Fi, Ethernet, network settings | web UI (`network_manager.sh`, `wpa_cli`) | the OS (Raspberry Pi Imager, NetworkManager); the routes answer 501 |
 | Hostname | set from the hub name | unchanged |
 | Clock | SNTP in hub_daemon | the OS (systemd-timesyncd) |
-| Updates | OTA (`update.sh`) | the `get.sh` line again; the update routes answer 501. Updates from the web UI are planned ¹ |
+| Updates | OTA (`update.sh`) | from the web UI too, with this project's `update.sh`: signed `linux-<arch>` releases only, the old release back when hub_daemon does not start ¹ ([Install](docs/install.md#updates)). Or the `get.sh` line again |
 | Factory reset, USB storage, kernel packages | Hub scripts | 501 |
 | Reboot | `safe_reboot.sh` | `systemctl reboot` |
 | hub_id | mfg partition (else the ath0 MAC) | the Wi-Fi adapter's MAC (else the default route's adapter) |
@@ -72,8 +72,8 @@ Core keeps no Linux-specific code; changes core needs go there as pull requests.
 | RF remotes | CC2544 on SPI (`/dev/rfspi`) | an nRF52840 USB dongle (`/dev/harmony-rf`) from the next harmony-ng release ² ([RF remotes](docs/rf-remotes.md)) |
 | Plugins | all | the plugin store's `linux-arm64`, `linux-armhf` and `linux-x86_64` builds, and `"platform": "any"` ones. `ps5-wake`'s cold wake needs a CSR Bluetooth controller ([other boards](docs/other-boards.md#waking-a-playstation)) |
 
-¹ Core has the groundwork (harmony-ng#934). Still to come: the Linux update script here and a
-signing key, once this repository is in the Harmony-NG organization.
+¹ From the first harmony-ng release with harmony-ng#960 (in review): until then the update routes
+answer 501, and the `get.sh` line updates.
 ² Already in harmony-ng's `main`; a new harmony-ng release reaches harmony-ng-linux by itself within
 6 hours ([MAINTAINING.md](MAINTAINING.md#releases)).
 

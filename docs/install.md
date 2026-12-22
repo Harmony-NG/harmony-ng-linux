@@ -48,9 +48,30 @@ uses), the web UI into `/cache/www`, and two services:
     placeholder address every such Pi shares). Edit that file to use another address.
 
 With a build that has `hub_rf`, it also installs `hub_rf.service` and a udev rule for
-[RF remotes](rf-remotes.md).
+[RF remotes](rf-remotes.md). For [online updates](#updates) it installs `update.sh` and
+`hub_ota_verify`, and records the installed release in `/data/harmony/VERSION`.
 
 It also installs `wget` when missing (plugin downloads use it).
+
+## Updates
+
+Two ways, and settings stay with both:
+
+- **From the web UI**, as on a Hub: its update page checks for a newer release and installs it.
+  This needs a release built on a harmony-ng release with harmony-ng#960 (in review); until then
+  the update page answers 501.
+  - Only a release signed with harmony-ng-linux's key, for this board's CPU (`linux-arm64`,
+    `linux-armhf` or `linux-x86_64`), is installed. A Hub's release, or one changed after signing,
+    is refused with nothing changed.
+  - The update waits for an activity switch to finish, keeps the installed release in
+    `/data/harmony/.rollback`, installs the new one (programs, scripts, services, the web UI) and
+    restarts the services. If hub_daemon doesn't come back with the new version within 90 s, the
+    old release goes back.
+  - Releases are numbered per harmony-ng version: v4.0.1-2 is newer than v4.0.1-1, and v4.0.2-1
+    newer than both. There are no beta or development builds: every update channel gets the
+    releases.
+  - The log of the last update: `/tmp/update_apply.log`.
+- **With the [`get.sh` line](#getsh)** again, which installs the latest release.
 
 ## Uninstall
 

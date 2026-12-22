@@ -54,8 +54,9 @@ if [ "$UNINSTALL" = 1 ]; then
   udevadm control --reload 2>/dev/null || true
   systemctl daemon-reload
   rm -f /data/harmony/bin/hub_daemon /data/harmony/bin/hub_btstack /data/harmony/bin/hub_fetch /data/harmony/bin/hub_rf \
-        /data/harmony/bin/hub_btstack_run.sh /data/harmony/bin/safe_reboot.sh /data/harmony/lib/libbearssl.so.0 \
-        /data/harmony/RELEASE
+        /data/harmony/bin/hub_ota_verify /data/harmony/bin/hub_btstack_run.sh /data/harmony/bin/safe_reboot.sh \
+        /data/harmony/lib/libbearssl.so.0 /data/harmony/RELEASE /data/harmony/update.sh /data/harmony/VERSION
+  rm -rf /data/harmony/.update /data/harmony/.rollback
   echo "Removed. Settings stay in /data/harmony; the web UI in /cache/www."
   echo "To use BlueZ again: systemctl enable --now bluetooth"
   exit 0
@@ -123,13 +124,25 @@ install -m 755 "$FROM/hub_daemon" "$FROM/hub_btstack" "$FROM/hub_fetch" /data/ha
 install -m 644 "$FROM/lib/libbearssl.so.0" /data/harmony/lib/
 [ -f "$FROM/hub_rf" ] && install -m 755 "$FROM/hub_rf" /data/harmony/bin/
 install -m 755 "$HERE/hub_btstack_run.sh" "$HERE/safe_reboot.sh" /data/harmony/bin/
-# the harmony-ng-linux release (v4.0.1-1: core's version and this project's revision of it), as a
-# release package names it; a build from a checkout has none
+# online updates from the web UI: hub_daemon runs /data/harmony/update.sh, which checks a release
+# with hub_ota_verify (a package from before online updates has none)
+install -m 755 "$HERE/update.sh" /data/harmony/update.sh
+if [ -f "$FROM/hub_ota_verify" ]; then install -m 755 "$FROM/hub_ota_verify" /data/harmony/bin/; fi
+# the harmony-ng-linux release (v4.0.1-1: core's version and this project's release number of it), as
+# a release package names it; a build from a checkout has none
 if [ -f "$FROM/RELEASE" ]; then
   install -m 644 "$FROM/RELEASE" /data/harmony/RELEASE
 else
   rm -f /data/harmony/RELEASE
 fi
+# the installed version, as update.sh compares it: the release (4.0.1-1), else core's (4.0.1; none
+# between core releases)
+_ver=$(tr -d ' \t\r\n' 2>/dev/null < "$FROM/RELEASE" || tr -d ' \t\r\n' 2>/dev/null < "$FROM/CORE_VERSION" || true)
+_ver=${_ver#v}
+case "$_ver" in
+  ""|*[!0-9.-]*|*-*-*|*-|-*|*.-*) rm -f /data/harmony/VERSION ;;
+  *) echo "$_ver" > /data/harmony/VERSION ;;
+esac
 
 if [ -n "$WWW" ]; then
   if [ -d "$WWW" ]; then
