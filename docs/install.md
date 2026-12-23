@@ -58,8 +58,8 @@ It also installs `wget` when missing (plugin downloads use it).
 Two ways, and settings stay with both:
 
 - **From the web UI**, as on a Hub: its update page checks for a newer release and installs it.
-  This needs a release built on a harmony-ng release with harmony-ng#960 (in review); until then
-  the update page answers 501.
+  This needs a release built on a harmony-ng release with harmony-ng#960, which is in `main`, so
+  the next one; until then the update page answers 501.
   - Only a release signed with harmony-ng-linux's key, for this board's CPU (`linux-arm64`,
     `linux-armhf` or `linux-x86_64`), is installed. A Hub's release, or one changed after signing,
     is refused with nothing changed.
