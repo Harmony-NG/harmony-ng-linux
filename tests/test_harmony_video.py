@@ -43,7 +43,8 @@ for i in range(500):
 """)
 (tmp / "ffmpeg").chmod(0o755)
 conf = tmp / "conf.json"
-conf.write_text(json.dumps({"token": "t", "cameras": {"door": {"url": "rtsp://x", "slot": 2, "seconds": 20}}}))
+conf.write_text(json.dumps({"token": "t", "cameras": {"door": {"url": "rtsp://x", "slot": 2, "seconds": 20},
+                                                        "ps5": {"command": ["cat", str(tmp / "h264")], "slot": 2}}}))
 os.environ.update(PATH=f"{tmp}:{os.environ['PATH']}", HARMONY_VIDEO_CONFIG=str(conf), HARMONY_RF_PORT=str(rf.server_port),
                   HARMONY_VIDEO_PICTURE=str(tmp / "p.jpg"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
@@ -71,5 +72,12 @@ hv.Handler.show.join(10)
 assert not hv.Handler.show.is_alive() and len(got) == 8, f"closed on the remote: {len(got)}"
 numbers = [int(j[2:-2].rstrip(b"x")) for j in got]
 assert all(len(j) > 5000 for j in got) and numbers == sorted(set(numbers)) and numbers[-1] > 16, numbers
+(tmp / "h264").write_bytes(b"stream")
+assert "-nostdin" not in hv.ffmpeg_command({"command": ["x"]}) and "h264" in hv.ffmpeg_command({"command": ["x"]})
+got.clear()
+assert post("/show?camera=ps5&seconds=20") == (200, {"ok": True})
+show = hv.Handler.show
+show.join(10)
+assert len(got) == 8 and show.source.returncode is not None, "a program's picture, and the program ended"
 assert hv.split_jpegs(b"ab\xff\xd8c\xff\xd9\xff\xd8d") == ([b"\xff\xd8c\xff\xd9"], b"\xff\xd8d")
 print("harmony_video: ok, pictures", numbers)

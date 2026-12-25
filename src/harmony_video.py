@@ -16,6 +16,9 @@ machine):
                              "rotate": false,   true: lying on its side, over the whole screen
                              "quality": 12 } } }  2 (best) to 31 (smallest)
 
+In place of "url", "command": ["program", "argument"] runs a program that writes H.264 on its standard
+output, such as remote-play/remote_play stream (PS5 Remote Play).
+
 A doorbell in Home Assistant: a rest_command with POST http://BOX:8095/show?camera=door and the header
 "Authorization: Bearer TOKEN".
 """
@@ -48,10 +51,10 @@ def config():
 
 def ffmpeg_command(cam):
     size = ("transpose=1,scale=240:320" if cam.get("rotate") else "scale=240:320") + ":force_original_aspect_ratio=decrease"
-    url = cam["url"]
-    options = ["-rtsp_transport", "tcp"] if url.startswith("rtsp") else []
+    url = "-" if "command" in cam else cam["url"]
+    options = ["-f", "h264"] if url == "-" else ["-rtsp_transport", "tcp"] if url.startswith("rtsp") else []
     quality = str(min(31, max(2, int(cam.get("quality", 12)))))
-    return ["ffmpeg", "-nostdin", "-loglevel", "error", "-fflags", "nobuffer", "-flags", "low_delay", *options, "-i", url,
+    return ["ffmpeg", *([] if url == "-" else ["-nostdin"]), "-loglevel", "error", "-fflags", "nobuffer", "-flags", "low_delay", *options, "-i", url,
             "-an", "-vf", f"fps=15,{size}", "-pix_fmt", "yuvj420p", "-q:v", quality, "-f", "mjpeg", "-"]
 
 
@@ -94,7 +97,11 @@ class Show(threading.Thread):
         self.end = time.monotonic() + seconds
         self.latest = None
         self.new = threading.Condition()
-        self.ffmpeg = subprocess.Popen(ffmpeg_command(cam), stdout=subprocess.PIPE)
+        self.source = subprocess.Popen(cam["command"], stdout=subprocess.PIPE) if "command" in cam else None
+        stdin = self.source.stdout if self.source else subprocess.DEVNULL
+        self.ffmpeg = subprocess.Popen(ffmpeg_command(cam), stdin=stdin, stdout=subprocess.PIPE)
+        if self.source:
+            self.source.stdout.close()  # ffmpeg's now: the program gets EPIPE when ffmpeg ends
 
     def stop(self):
         self.end = 0
@@ -138,6 +145,13 @@ class Show(threading.Thread):
         finally:
             self.ffmpeg.kill()
             self.ffmpeg.wait()
+            if self.source:
+                self.source.terminate()
+                try:
+                    self.source.wait(5)
+                except subprocess.TimeoutExpired:
+                    self.source.kill()
+                    self.source.wait()
             print(f"{self.name}: {shown} pictures in {time.monotonic() - t0:.0f} s", flush=True)
 
 
