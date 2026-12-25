@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Shows a camera on a Harmony screen remote: ffmpeg reads it (RTSP, MJPEG, or a Home Assistant
-camera's stream), and hub_rf sends one JPEG after the other over the radio, each as soon as the remote
-shows the one before. Picture only, no sound.
+camera's stream) and makes MPEG-1 video of it, and hub_rf sends the pictures that are ready over the
+radio, as soon as the remote has the ones before. Picture only, no sound.
 
     harmony_video.py serve                      the service: POST /show?camera=NAME, POST /stop
     harmony_video.py show NAME [SECONDS]        ask the running service (a doorbell script)
@@ -14,7 +14,8 @@ machine):
                              "slot": 1,         the remote, 1 to 6
                              "seconds": 60,     how long a request shows it
                              "rotate": false,   true: lying on its side, over the whole screen
-                             "quality": 12 } } }  2 (best) to 31 (smallest)
+                             "fps": 15,
+                             "kbit": 250 } } }  per second: more makes the remote fall behind
 
 In place of "url", "command": ["program", "argument"] runs a program that writes H.264 on its standard
 output, such as remote-play/remote_play stream (PS5 Remote Play).
@@ -27,6 +28,7 @@ import http.client
 import http.server
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -38,6 +40,7 @@ PORT = int(os.environ.get("HARMONY_VIDEO_PORT", "8095"))
 RF_API = ("127.0.0.1", int(os.environ.get("HARMONY_RF_PORT", "8092")))
 PICTURE = os.environ.get("HARMONY_VIDEO_PICTURE", "/tmp/rf_picture.jpg")  # RF_PICTURE_FILE in hub_rf
 PICTURE_MAX = 64 * 1024
+START = re.compile(rb"\x00\x00\x01[\x00\xb3\xb8]")  # a picture, a sequence (a new start), a group of pictures
 ERRORS_MAX = 5
 
 
@@ -53,31 +56,37 @@ def ffmpeg_command(cam):
     size = ("transpose=1,scale=240:320" if cam.get("rotate") else "scale=240:320") + ":force_original_aspect_ratio=decrease"
     url = "-" if "command" in cam else cam["url"]
     options = ["-f", "h264"] if url == "-" else ["-rtsp_transport", "tcp"] if url.startswith("rtsp") else []
-    quality = str(min(31, max(2, int(cam.get("quality", 12)))))
+    fps = min(25, max(1, int(cam.get("fps", 15))))
+    # MPEG-1 knows no rates below 24: the pictures are labelled as 25 per second, and so is the bit rate
+    kbit = min(1000, max(50, int(cam.get("kbit", 250)))) * 25 // fps
     return ["ffmpeg", *([] if url == "-" else ["-nostdin"]), "-loglevel", "error", "-fflags", "nobuffer", "-flags", "low_delay", *options, "-i", url,
-            "-an", "-vf", f"fps=15,{size}", "-pix_fmt", "yuvj420p", "-q:v", quality, "-f", "mjpeg", "-"]
+            "-an", "-vf", f"fps={fps},{size}:force_divisible_by=2,setpts=N/25/TB", "-r", "25", "-pix_fmt", "yuv420p",
+            "-c:v", "mpeg1video", "-bf", "0", "-g", str(2 * fps), "-b:v", f"{kbit}k", "-maxrate", f"{kbit * 3 // 2}k",
+            "-bufsize", f"{kbit // 2}k", "-flush_packets", "1", "-f", "mpeg1video", "-"]
 
 
-def split_jpegs(data):
-    """(complete pictures, rest) of an MJPEG byte stream"""
+def split_pictures(data):
+    """(whole pictures, rest) of an MPEG-1 video stream. A picture goes from its header, with the sequence
+    and group headers before it, to the next picture's; only that one shows that it is whole."""
     out = []
-    while True:
-        a = data.find(b"\xff\xd8")
-        if a < 0:
-            return out, data[-1:]
-        b = data.find(b"\xff\xd9", a + 2)
-        if b < 0:
-            return out, data[a:]
-        out.append(data[a:b + 2])
-        data = data[b + 2:]
+    start = None
+    header = False  # past the picture header
+    for m in START.finditer(data):
+        if start is None:
+            start = m.start()
+        elif header:
+            out.append(data[start:m.start()])
+            start, header = m.start(), False
+        header |= m[0][3] == 0
+    return out, data[-3:] if start is None else data[start:]
 
 
-def send_picture(jpeg, slot):
+def send_picture(data, slot):
     """(shown, closed by the user, error)"""
     tmp = PICTURE + ".new"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "wb") as f:
-        f.write(jpeg)
+        f.write(data)
     os.replace(tmp, PICTURE)
     c = http.client.HTTPConnection(*RF_API, timeout=60)
     try:
@@ -95,8 +104,10 @@ class Show(threading.Thread):
         super().__init__(daemon=True)
         self.name, self.cam = name, cam
         self.end = time.monotonic() + seconds
-        self.latest = None
+        self.waiting = []
+        self.fps = int(cam.get("fps", 15))
         self.new = threading.Condition()
+        self.shown = 0
         self.source = subprocess.Popen(cam["command"], stdout=subprocess.PIPE) if "command" in cam else None
         stdin = self.source.stdout if self.source else subprocess.DEVNULL
         self.ffmpeg = subprocess.Popen(ffmpeg_command(cam), stdin=stdin, stdout=subprocess.PIPE)
@@ -111,33 +122,47 @@ class Show(threading.Thread):
     def read(self):
         rest = b""
         while data := self.ffmpeg.stdout.read1(65536):
-            pictures, rest = split_jpegs(rest + data)
+            pictures, rest = split_pictures(rest + data)
             if pictures:
                 with self.new:
-                    self.latest = pictures[-1]  # older ones are dropped: the radio is slower
+                    self.waiting += pictures
                     self.new.notify()
         self.stop()
 
+    def take(self, restart):
+        """The pictures that wait, as many as fit one transfer. They build on each other: after a fault
+        (restart), and when they are a second behind, it goes on with one that starts the video anew."""
+        with self.new:
+            if not self.waiting:
+                self.new.wait(1)
+            if restart or len(self.waiting) > self.fps:
+                starts = [i for i, p in enumerate(self.waiting) if p[3] == 0xB3]
+                if starts or restart:
+                    self.waiting = self.waiting[starts[-1]:] if starts else []
+            data = b""
+            while self.waiting and len(data) + len(self.waiting[0]) <= PICTURE_MAX:
+                data += self.waiting.pop(0)
+                self.shown += 1
+            return data
+
     def run(self):
         threading.Thread(target=self.read, daemon=True).start()
-        shown = errors = 0
+        errors = 0
+        restart = True
         t0 = time.monotonic()
         try:
             while time.monotonic() < self.end and errors < ERRORS_MAX:
-                with self.new:
-                    if not self.latest:
-                        self.new.wait(1)
-                    jpeg, self.latest = self.latest, None
-                if not jpeg or len(jpeg) > PICTURE_MAX:
+                data = self.take(restart)
+                if not data:
                     continue
                 try:
-                    ok, closed, error = send_picture(jpeg, int(self.cam.get("slot", 1)))
+                    ok, closed, error = send_picture(data, int(self.cam.get("slot", 1)))
                 except (OSError, ValueError) as e:
                     ok, closed, error = False, False, str(e)
                 if closed:
                     print(f"{self.name}: closed on the remote", flush=True)
                     break
-                shown += ok
+                restart = not ok
                 errors = 0 if ok else errors + 1
                 if not ok:
                     print(f"{self.name}: {error}", flush=True)
@@ -152,7 +177,7 @@ class Show(threading.Thread):
                 except subprocess.TimeoutExpired:
                     self.source.kill()
                     self.source.wait()
-            print(f"{self.name}: {shown} pictures in {time.monotonic() - t0:.0f} s", flush=True)
+            print(f"{self.name}: {self.shown} pictures in {time.monotonic() - t0:.0f} s", flush=True)
 
 
 class Handler(http.server.BaseHTTPRequestHandler):

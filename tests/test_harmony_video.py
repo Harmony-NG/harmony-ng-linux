@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""harmony_video.py with a fake ffmpeg and a fake hub_rf: pictures arrive whole and one at a time, old
-ones are dropped, closing on the remote ends the stream, the token is needed, the file must be private."""
+"""harmony_video.py with a fake ffmpeg and a fake hub_rf: pictures arrive whole and in order, a stream
+that runs behind or had a fault goes on with a new start, closing on the remote ends the stream, the token is needed, the file must be private."""
 import http.client
 import http.server
 import json
@@ -21,7 +21,8 @@ class Rf(http.server.BaseHTTPRequestHandler):
         got.append((tmp / "p.jpg").read_bytes())
         time.sleep(0.05)
         closed = len(got) >= 8
-        body = json.dumps({"ok": not closed, "closed": closed, "error": ""}).encode()
+        fault = len(got) == 3
+        body = json.dumps({"ok": not closed and not fault, "closed": closed, "error": ""}).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -36,7 +37,7 @@ threading.Thread(target=rf.serve_forever, daemon=True).start()
 (tmp / "ffmpeg").write_text("""#!/usr/bin/env python3
 import sys, time
 for i in range(500):
-    j = b"\\xff\\xd8" + str(i).encode() + b"x" * 5000 + b"\\xff\\xd9"
+    j = (b"\\0\\0\\1\\xb3S\\0\\0\\1\\xb8G" if i % 10 == 0 else b"") + b"\\0\\0\\1\\0" + b"%03d" % i + b"x" * 5000
     sys.stdout.buffer.write(j[:3000]); sys.stdout.flush()
     sys.stdout.buffer.write(j[3000:]); sys.stdout.flush()
     time.sleep(0.01)
@@ -70,8 +71,11 @@ assert post("/show?camera=door") == (200, {"ok": True})
 assert post("/show?camera=door") == (200, {"ok": True}), "rung again: the same stream goes on"
 hv.Handler.show.join(10)
 assert not hv.Handler.show.is_alive() and len(got) == 8, f"closed on the remote: {len(got)}"
-numbers = [int(j[2:-2].rstrip(b"x")) for j in got]
-assert all(len(j) > 5000 for j in got) and numbers == sorted(set(numbers)) and numbers[-1] > 16, numbers
+chunks = [[int(p[:3]) for p in j.split(b"\0\0\1\0")[1:]] for j in got]
+assert all(c == list(range(c[0], c[0] + len(c))) and len(j) > 5000 * len(c) for c, j in zip(chunks, got)), chunks
+assert chunks[0][0] == 0 and chunks[1][0] == chunks[0][-1] + 1, "nothing is left out while it goes well"
+assert got[3].startswith(b"\0\0\1\xb3") and chunks[3][0] % 10 == 0, "after a fault: a new start"
+numbers = [c[0] for c in chunks]
 (tmp / "h264").write_bytes(b"stream")
 assert "-nostdin" not in hv.ffmpeg_command({"command": ["x"]}) and "h264" in hv.ffmpeg_command({"command": ["x"]})
 got.clear()
@@ -79,5 +83,6 @@ assert post("/show?camera=ps5&seconds=20") == (200, {"ok": True})
 show = hv.Handler.show
 show.join(10)
 assert len(got) == 8 and show.source.returncode is not None, "a program's picture, and the program ended"
-assert hv.split_jpegs(b"ab\xff\xd8c\xff\xd9\xff\xd8d") == ([b"\xff\xd8c\xff\xd9"], b"\xff\xd8d")
+A, B = b"\0\0\1\xb3s\0\0\1\xb8g\0\0\1\0p\0\0\1\1slice", b"\0\0\1\0q\0\0\1\1slice"
+assert hv.split_pictures(b"ab" + A + B) == ([A], B) and hv.split_pictures(b"ab\0\0") == ([], b"b\0\0")
 print("harmony_video: ok, pictures", numbers)
