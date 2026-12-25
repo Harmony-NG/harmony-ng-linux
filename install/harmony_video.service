@@ -1,0 +1,13 @@
+[Unit]
+Description=harmony-ng camera pictures on a screen remote
+After=network-online.target hub_rf.service
+Wants=network-online.target
+ConditionPathExists=/etc/harmony-video.json
+
+[Service]
+ExecStart=/usr/bin/python3 /data/harmony/bin/harmony_video.py serve
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

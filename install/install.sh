@@ -165,6 +165,11 @@ install -m 644 "$HERE/hub_daemon.service" "$HERE/hub_btstack.service" /etc/syste
 if [ -f /data/harmony/bin/hub_rf ]; then
   install -m 644 "$HERE/hub_rf.service" /etc/systemd/system/
   install -m 644 "$HERE/70-harmony-rf.rules" "$RF_RULE"
+  # camera pictures on a screen remote (docs/rf-remotes.md); runs once /etc/harmony-video.json is there
+  if [ -f "$HERE/../src/harmony_video.py" ]; then
+    install -m 755 "$HERE/../src/harmony_video.py" /data/harmony/bin/
+    install -m 644 "$HERE/harmony_video.service" /etc/systemd/system/
+  fi
   udevadm control --reload 2>/dev/null || true
 fi
 systemctl daemon-reload
