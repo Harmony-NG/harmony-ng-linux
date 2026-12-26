@@ -5,13 +5,26 @@ separate program because it uses [chiaki-ng](https://github.com/streetpea/chiaki
 folder is under chiaki-ng's licence (AGPL-3.0-only with its OpenSSL exception), the rest of this
 repository is not.
 
-**State: builds, not tried with a PS5 yet.** The remote's radio carries a few small pictures per second.
-That is enough to see a menu or wake a game, not to play one.
+**State: tried with the plugin's fake PS5 only (`tests/test_remote_play.py`: registration, rest mode, session,
+buttons), not with a real one yet.** At 15 small pictures per second it is enough for a menu, not to play a game.
 
     ./build.sh                                          # needs cmake, protobuf for Python, OpenSSL headers
+
+Register once, one of:
+
     sudo ./remote_play register PS5_ADDRESS ACCOUNT_ID PIN  # PIN: PS5 Settings, System, Remote Play, Link Device
+    sudo ./remote_play import PS5_ADDRESS < cred-PS5_ADDRESS.json
+                                                        # the registration of the plugin ps5-remote, from
+                                                        # /data/harmony/plugin-data/ps5-remote on the Hub
     ./remote_play key cross                             # while the picture runs; also "down" and "up"
 
-In `/etc/harmony-video.json` ([RF remotes](../docs/rf-remotes.md#a-camera-on-the-remotes-screen)):
+In `/etc/harmony-video.json` ([RF remotes](../docs/rf-remotes.md#a-camera-on-the-remotes-screen)), under
+`cameras`. The remote's Back key closes the picture, so Circle is another key here:
 
-    "ps5": { "command": ["/data/harmony/bin/remote_play", "stream"], "slot": 1, "seconds": 3600, "rotate": true }
+    "ps5": { "command": ["/data/harmony/bin/remote_play", "stream"], "slot": 1, "seconds": 3600, "rotate": true,
+             "key_socket": "/run/harmony-remote-play.sock",
+             "keys": { "DirectionUp": "up", "DirectionDown": "down", "DirectionLeft": "left", "DirectionRight": "right",
+                       "Select": "cross", "Red": "circle", "Green": "triangle", "Yellow": "square", "Blue": "touchpad",
+                       "Menu": "options", "Info": "create", "Guide": "ps", "Rewind": "l1", "FastForward": "r1" } }
+
+The PS5 is woken from rest mode. One that is off does not answer.

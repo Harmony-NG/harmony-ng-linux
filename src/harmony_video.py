@@ -18,7 +18,9 @@ machine):
                              "kbit": 250 } } }  per second: more makes the remote fall behind
 
 In place of "url", "command": ["program", "argument"] runs a program that writes H.264 on its standard
-output, such as remote-play/remote_play stream (PS5 Remote Play).
+output, such as remote-play/remote_play stream (PS5 Remote Play). "keys": {"Select": "cross"} then gives
+that program the remote's keys while the picture shows, as datagrams "cross down" and "cross up" on the
+socket "key_socket". Keys that are not listed act as always; Back closes the picture.
 
 A doorbell in Home Assistant: a rest_command with POST http://BOX:8095/show?camera=door and the header
 "Authorization: Bearer TOKEN".
@@ -29,6 +31,7 @@ import http.server
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import threading
@@ -39,6 +42,7 @@ CONFIG = os.environ.get("HARMONY_VIDEO_CONFIG", "/etc/harmony-video.json")
 PORT = int(os.environ.get("HARMONY_VIDEO_PORT", "8095"))
 RF_API = ("127.0.0.1", int(os.environ.get("HARMONY_RF_PORT", "8092")))
 PICTURE = os.environ.get("HARMONY_VIDEO_PICTURE", "/tmp/rf_picture.jpg")  # RF_PICTURE_FILE in hub_rf
+KEYS = os.environ.get("HARMONY_VIDEO_KEYS", "/tmp/rf_picture_keys.sock")  # RF_PICTURE_KEYS_SOCK in hub_rf
 PICTURE_MAX = 64 * 1024
 START = re.compile(rb"\x00\x00\x01[\x00\xb3\xb8]")  # a picture, a sequence (a new start), a group of pictures
 ERRORS_MAX = 5
@@ -81,7 +85,7 @@ def split_pictures(data):
     return out, data[-3:] if start is None else data[start:]
 
 
-def send_picture(data, slot):
+def send_picture(data, slot, keys=()):
     """(shown, closed by the user, error)"""
     tmp = PICTURE + ".new"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
@@ -90,11 +94,63 @@ def send_picture(data, slot):
     os.replace(tmp, PICTURE)
     c = http.client.HTTPConnection(*RF_API, timeout=60)
     try:
-        c.request("POST", f"/api/rf/picture?slot={slot}", headers={"Content-Length": "0"})
+        c.request("POST", f"/api/rf/picture?slot={slot}" + (f"&keys={','.join(keys)}" if keys else ""), headers={"Content-Length": "0"})
         r = json.loads(c.getresponse().read() or b"{}")
         return bool(r.get("ok")), bool(r.get("closed")), r.get("error", "")
     finally:
         c.close()
+
+
+class Keys(threading.Thread):
+    """The remote's keys for the program that makes the picture. One is down at a time: a release that got
+    lost on the radio comes with the next press, or with the end."""
+
+    def __init__(self, cam):
+        super().__init__(daemon=True)
+        self.names, self.to, self.slot = cam["keys"], cam["key_socket"], str(cam.get("slot", 1))
+        self.down = None
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        if os.path.lexists(KEYS):
+            os.unlink(KEYS)
+        old = os.umask(0o077)
+        try:
+            self.sock.bind(KEYS)
+        finally:
+            os.umask(old)
+
+    def send(self, button, how):
+        try:
+            self.sock.sendto(f"{button} {how}".encode(), socket.MSG_DONTWAIT, self.to)
+        except OSError:
+            pass  # the program is not ready yet
+
+    def release(self):
+        if self.down:
+            self.send(self.down, "up")
+            self.down = None
+
+    def run(self):
+        while data := self.sock.recv(128):
+            slot, name, action = (data.decode(errors="replace").split() + ["", "", ""])[:3]
+            if slot != self.slot or name not in self.names:
+                continue
+            self.release()
+            if action == "press":
+                self.down = self.names[name]
+                self.send(self.down, "down")
+
+    def stop(self):
+        me = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        try:
+            me.sendto(b"", KEYS)  # ends run()
+        except OSError:
+            pass
+        me.close()
+        self.join(5)
+        self.release()
+        self.sock.close()
+        if os.path.lexists(KEYS):
+            os.unlink(KEYS)
 
 
 class Show(threading.Thread):
@@ -149,14 +205,18 @@ class Show(threading.Thread):
         threading.Thread(target=self.read, daemon=True).start()
         errors = 0
         restart = True
+        keys = None
         t0 = time.monotonic()
         try:
+            if self.cam.get("keys"):
+                keys = Keys(self.cam)
+                keys.start()
             while time.monotonic() < self.end and errors < ERRORS_MAX:
                 data = self.take(restart)
                 if not data:
                     continue
                 try:
-                    ok, closed, error = send_picture(data, int(self.cam.get("slot", 1)))
+                    ok, closed, error = send_picture(data, int(self.cam.get("slot", 1)), self.cam.get("keys", ()))
                 except (OSError, ValueError) as e:
                     ok, closed, error = False, False, str(e)
                 if closed:
@@ -168,6 +228,8 @@ class Show(threading.Thread):
                     print(f"{self.name}: {error}", flush=True)
                     time.sleep(0.5)
         finally:
+            if keys:
+                keys.stop()
             self.ffmpeg.kill()
             self.ffmpeg.wait()
             if self.source:

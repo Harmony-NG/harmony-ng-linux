@@ -2,7 +2,10 @@
  *
  *   remote_play register HOST ACCOUNT_ID PIN   once: PIN from the PS5's Settings, System, Remote Play,
  *                                              Link Device; ACCOUNT_ID is the PSN account id in base64
- *   remote_play stream                         the picture as H.264 on stdout, until stdout closes
+ *   remote_play import HOST < FILE             in its place: the registration of the plugin ps5-remote, a file
+ *                                              cred-HOST.json in the Hub's plugin-data/ps5-remote
+ *   remote_play stream                         the picture as H.264 on stdout, until stdout closes. Wakes
+ *                                              the PS5 from rest mode
  *   remote_play key NAME [down|up]             a controller button of the running stream (default: a tap)
  *
  * The console's keys are kept in /etc/harmony-remote-play (mode 0600, REMOTE_PLAY_KEYS). Uses chiaki-ng's
@@ -11,11 +14,14 @@
  */
 #include <chiaki/base64.h>
 #include <chiaki/common.h>
+#include <chiaki/discovery.h>
 #include <chiaki/regist.h>
 #include <chiaki/session.h>
 
 #include <errno.h>
 #include <fcntl.h>
+#include <json-c/json.h>
+#include <netdb.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -122,6 +128,64 @@ static int do_register(const char *host, const char *account, const char *pin) {
     return keys_save();
 }
 
+static int do_import(const char *host) {
+    char buf[2048];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, stdin);
+    buf[n] = 0;
+    json_object *o = json_tokener_parse(buf), *k = NULL, *m = NULL;
+    json_object_object_get_ex(o, "regist_key", &k);
+    json_object_object_get_ex(o, "morning", &m);
+    const char *key = k ? json_object_get_string(k) : "", *hex = m ? json_object_get_string(m) : "";
+    if (strlen(key) < 1 || strlen(key) > sizeof(s_keys.regist_key) || strlen(hex) != 32 ||
+        strspn(hex, "0123456789abcdefABCDEF") != 32 || strlen(host) >= sizeof(s_keys.host)) {
+        fprintf(stderr, "no registration (regist_key, morning) on the standard input\n");
+        return 1;
+    }
+    memcpy(s_keys.magic, MAGIC, 8);
+    snprintf(s_keys.host, sizeof(s_keys.host), "%s", host);
+    memcpy(s_keys.regist_key, key, strlen(key));
+    for (int i = 0; i < 16; i++) sscanf(hex + 2 * i, "%2hhx", &s_keys.morning[i]);
+    json_object_put(o);
+    return keys_save();
+}
+
+/* the status code of the PS5: 200 on, 620 in rest mode, 0 no answer */
+static int ps5_status(void) {
+    static const char ask[] = "SRCH * HTTP/1.1\ndevice-discovery-protocol-version:00030010\n";
+    struct addrinfo hints = { .ai_socktype = SOCK_DGRAM }, *a = NULL;
+    struct timeval tv = { .tv_sec = 1 };
+    char buf[1024];
+    int code = 0;
+    if (getaddrinfo(s_keys.host, "9302", &hints, &a) != 0) return 0;
+    int fd = socket(a->ai_family, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd >= 0 && connect(fd, a->ai_addr, a->ai_addrlen) == 0 &&
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) == 0 && send(fd, ask, sizeof(ask), 0) > 0) {
+        ssize_t n = recv(fd, buf, sizeof(buf) - 1, 0);
+        buf[n > 0 ? n : 0] = 0;
+        if (sscanf(buf, "HTTP/1.1 %d", &code) != 1) code = 0;
+    }
+    if (fd >= 0) close(fd);
+    freeaddrinfo(a);
+    return code;
+}
+
+static bool ps5_wake(void) {
+    char key[sizeof(s_keys.regist_key) + 1] = { 0 };
+    memcpy(key, s_keys.regist_key, sizeof(s_keys.regist_key));
+    time_t end = time(NULL) + 60;
+    int silent = 0;
+    for (;;) {
+        int code = ps5_status();
+        if (code == 200) return true;
+        silent = code ? 0 : silent + 1; /* it is silent for a while as it wakes too */
+        if (time(NULL) > end || silent > 20) break;
+        if (code == 620) chiaki_discovery_wakeup(&s_log, NULL, s_keys.host, strtoull(key, NULL, 16), true);
+        sleep(1);
+    }
+    fprintf(stderr, "the PS5 does not answer: off, or not in rest mode with \"stay connected to the internet\"\n");
+    return false;
+}
+
 static const struct { const char *name; uint32_t bit; } BUTTONS[] = {
     { "cross", CHIAKI_CONTROLLER_BUTTON_CROSS }, { "circle", CHIAKI_CONTROLLER_BUTTON_MOON },
     { "square", CHIAKI_CONTROLLER_BUTTON_BOX }, { "triangle", CHIAKI_CONTROLLER_BUTTON_PYRAMID },
@@ -205,7 +269,7 @@ static void on_event(ChiakiEvent *e, void *user) {
 }
 
 static int do_stream(void) {
-    if (keys_load() != 0) return 1;
+    if (keys_load() != 0 || !ps5_wake()) return 1;
     ChiakiConnectInfo info = { .ps5 = true, .host = s_keys.host, .video_profile_auto_downgrade = true,
                                .audio_video_disabled = CHIAKI_AUDIO_DISABLED, .packet_loss_max = 0.05 };
     memcpy(info.regist_key, s_keys.regist_key, sizeof(info.regist_key));
@@ -254,7 +318,8 @@ int main(int argc, char **argv) {
     chiaki_log_init(&s_log, CHIAKI_LOG_WARNING | CHIAKI_LOG_ERROR, log_line, NULL);
     if (chiaki_lib_init() != CHIAKI_ERR_SUCCESS) return 1;
     if (argc == 5 && strcmp(argv[1], "register") == 0) return do_register(argv[2], argv[3], argv[4]);
+    if (argc == 3 && strcmp(argv[1], "import") == 0) return do_import(argv[2]);
     if (argc == 2 && strcmp(argv[1], "stream") == 0) return do_stream();
-    fprintf(stderr, "usage: remote_play register HOST ACCOUNT_ID PIN | stream | key NAME [down|up]\n");
+    fprintf(stderr, "usage: remote_play register HOST ACCOUNT_ID PIN | import HOST | stream | key NAME [down|up]\n");
     return 64;
 }

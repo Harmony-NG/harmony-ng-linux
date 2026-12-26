@@ -6,6 +6,7 @@ import http.server
 import json
 import os
 import pathlib
+import socket
 import sys
 import tempfile
 import threading
@@ -13,11 +14,18 @@ import time
 
 tmp = pathlib.Path(tempfile.mkdtemp())
 got = []
+with_keys = False
+hub = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+presses = {1: [b"2 Select press", b"2 Select release", b"1 Select press", b"2 Other press"],
+           2: [b"2 Select press", b"2 DirectionUp press"]}  # the release of Select got lost, and DirectionUp stays down
 
 
 class Rf(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
-        assert self.path == "/api/rf/picture?slot=2", self.path
+        assert self.path == "/api/rf/picture?slot=2" + ("&keys=Select,DirectionUp" if with_keys else ""), self.path
+        if with_keys and len(got) in presses:
+            for m in presses[len(got)]:
+                hub.sendto(m, str(tmp / "keys"))
         got.append((tmp / "p.jpg").read_bytes())
         time.sleep(0.05)
         closed = len(got) >= 8
@@ -45,9 +53,10 @@ for i in range(500):
 (tmp / "ffmpeg").chmod(0o755)
 conf = tmp / "conf.json"
 conf.write_text(json.dumps({"token": "t", "cameras": {"door": {"url": "rtsp://x", "slot": 2, "seconds": 20},
-                                                        "ps5": {"command": ["cat", str(tmp / "h264")], "slot": 2}}}))
+                                                        "ps5": {"command": ["cat", str(tmp / "h264")], "slot": 2, "key_socket": str(tmp / "pad"),
+                                                                "keys": {"Select": "cross", "DirectionUp": "up"}}}}))
 os.environ.update(PATH=f"{tmp}:{os.environ['PATH']}", HARMONY_VIDEO_CONFIG=str(conf), HARMONY_RF_PORT=str(rf.server_port),
-                  HARMONY_VIDEO_PICTURE=str(tmp / "p.jpg"))
+                  HARMONY_VIDEO_PICTURE=str(tmp / "p.jpg"), HARMONY_VIDEO_KEYS=str(tmp / "keys"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 import harmony_video as hv  # noqa: E402
 
@@ -79,10 +88,17 @@ numbers = [c[0] for c in chunks]
 (tmp / "h264").write_bytes(b"stream")
 assert "-nostdin" not in hv.ffmpeg_command({"command": ["x"]}) and "h264" in hv.ffmpeg_command({"command": ["x"]})
 got.clear()
+with_keys = True
+pad = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+pad.bind(str(tmp / "pad"))
+pad.settimeout(2)
 assert post("/show?camera=ps5&seconds=20") == (200, {"ok": True})
 show = hv.Handler.show
 show.join(10)
 assert len(got) == 8 and show.source.returncode is not None, "a program's picture, and the program ended"
+want = ["cross down", "cross up", "cross down", "cross up", "up down", "up up"]
+buttons = [pad.recv(64).decode() for _ in want]
+assert buttons == want and not (tmp / "keys").exists(), buttons
 A, B = b"\0\0\1\xb3s\0\0\1\xb8g\0\0\1\0p\0\0\1\1slice", b"\0\0\1\0q\0\0\1\1slice"
 assert hv.split_pictures(b"ab" + A + B) == ([A], B) and hv.split_pictures(b"ab\0\0") == ([], b"b\0\0")
 print("harmony_video: ok, pictures", numbers)
