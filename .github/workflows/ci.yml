@@ -9,9 +9,24 @@ on:
 permissions:
   contents: read
 
+# a new push to a pull request cancels the run of its older head
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # only Markdown files changed: no builds (https://github.com/Harmony-NG/.github)
+  changes:
+    name: Changes
+    permissions:
+      contents: read
+      actions: read
+    uses: Harmony-NG/.github/.github/workflows/docs-only.yml@main
+
   build-test:
     name: build-test (${{ matrix.arch }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     # Built on Debian 12 (glibc 2.36): a package then runs on Debian 12 / Raspberry Pi OS 12 and newer.
     # Ubuntu 24.04's glibc 2.39 made every program need GLIBC_2.38 (__isoc23_strtol ...).
     container: debian:bookworm
@@ -115,6 +130,22 @@ jobs:
           path: harmony-ng-linux-${{ matrix.arch }}.tar.gz
           # only for this run's image and release jobs: kept briefly, not to fill Actions storage
           retention-days: 3
+
+  # the required check of main: the builds passed, or the change needs none
+  build-result:
+    name: build-result
+    needs: [changes, build-test]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Builds passed, or not needed
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          BUILDS: ${{ needs.build-test.result }}
+        run: |
+          echo "needs a build: ${CODE:-unknown}, builds: $BUILDS"
+          [ "$BUILDS" = success ] || { [ "$BUILDS" = skipped ] && [ "$CODE" = false ]; }
 
   # a tag: publish the three packages, get.sh (pointing at this repository) and sha256sums.txt as a
   # GitHub release. The one-line install takes the latest release.
