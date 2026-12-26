@@ -174,12 +174,14 @@ static bool ps5_wake(void) {
     memcpy(key, s_keys.regist_key, sizeof(s_keys.regist_key));
     time_t end = time(NULL) + 60;
     int silent = 0;
+    bool waking = false;
     for (;;) {
         int code = ps5_status();
         if (code == 200) return true;
-        silent = code ? 0 : silent + 1; /* it is silent for a while as it wakes too */
-        if (time(NULL) > end || silent > 20) break;
-        if (code == 620) chiaki_discovery_wakeup(&s_log, NULL, s_keys.host, strtoull(key, NULL, 16), true);
+        silent = code ? 0 : silent + 1;
+        if (time(NULL) > end || silent > (waking ? 20 : 4)) break; /* as it wakes it is silent for a while */
+        if (code == 620)
+            waking = chiaki_discovery_wakeup(&s_log, NULL, s_keys.host, strtoull(key, NULL, 16), true) == CHIAKI_ERR_SUCCESS || waking;
         sleep(1);
     }
     fprintf(stderr, "the PS5 does not answer: off, or not in rest mode with \"stay connected to the internet\"\n");
