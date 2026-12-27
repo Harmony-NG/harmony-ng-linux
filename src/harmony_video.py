@@ -63,12 +63,16 @@ def ffmpeg_command(cam):
     fps = min(25, max(1, int(cam.get("fps", 15))))
     # MPEG-1 knows no rates below 24: the pictures are labelled as 25 per second, and so is the bit rate
     kbit = min(1000, max(50, int(cam.get("kbit", 250)))) * 25 // fps
-    # A raw H.264 pipe (e.g. PS5 Remote Play) has no timestamps: nobuffer/low_delay and the fps filter
-    # drop every frame before ffmpeg initializes the encoder.
-    low_lat = [] if url == "-" else ["-fflags", "nobuffer", "-flags", "low_delay"]
-    vf_fps = "" if url == "-" else f"fps={fps},"
-    return ["ffmpeg", *([] if url == "-" else ["-nostdin"]), "-loglevel", "error", *low_lat, *options, "-i", url,
-            "-an", "-vf", f"{vf_fps}{size}:force_divisible_by=2,setpts=N/25/TB", "-r", "25", "-pix_fmt", "yuv420p",
+    # A raw H.264 pipe (e.g. PS5 Remote Play) has no timestamps: nobuffer and the fps filter drop every
+    # frame. Use low_delay + single-threaded decode, frame-index decimation to 15 fps, and intra-only
+    # MPEG-1 (-g 1 -q:v 6) so frames stay crisp with zero P-frame ghosting over RF.
+    if url == "-":
+        return ["ffmpeg", "-loglevel", "error", "-flags", "low_delay", "-threads", "1", *options, "-i", url,
+                "-an", "-vf", f"select=not(mod(n\\,2)),{size}:force_divisible_by=2,setpts=N/25/TB", "-r", "25", "-pix_fmt", "yuv420p",
+                "-c:v", "mpeg1video", "-bf", "0", "-g", "1", "-q:v", "6",
+                "-flush_packets", "1", "-f", "mpeg1video", "-"]
+    return ["ffmpeg", "-nostdin", "-loglevel", "error", "-fflags", "nobuffer", "-flags", "low_delay", *options, "-i", url,
+            "-an", "-vf", f"fps={fps},{size}:force_divisible_by=2,setpts=N/25/TB", "-r", "25", "-pix_fmt", "yuv420p",
             "-c:v", "mpeg1video", "-bf", "0", "-g", str(2 * fps), "-b:v", f"{kbit}k", "-maxrate", f"{kbit * 3 // 2}k",
             "-bufsize", f"{kbit // 2}k", "-flush_packets", "1", "-f", "mpeg1video", "-"]
 

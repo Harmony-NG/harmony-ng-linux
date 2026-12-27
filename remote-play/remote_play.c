@@ -254,7 +254,11 @@ static void *key_worker(void *arg) {
 }
 
 static bool on_video(uint8_t *buf, size_t size, int32_t lost, bool recovered, void *user) {
-    (void)lost; (void)recovered; (void)user;
+    (void)user;
+    if (lost > 0 && !recovered) {
+        fprintf(stderr, "video packet loss: %d (unrecovered)\n", (int)lost);
+        return false;
+    }
     while (size > 0) {
         ssize_t n = write(STDOUT_FILENO, buf, size);
         if (n < 0 && errno == EINTR) continue;
@@ -286,6 +290,7 @@ static int do_stream(void) {
     memcpy(info.regist_key, s_keys.regist_key, sizeof(info.regist_key));
     memcpy(info.morning, s_keys.morning, sizeof(info.morning));
     chiaki_connect_video_profile_preset(&info.video_profile, CHIAKI_VIDEO_RESOLUTION_PRESET_360p, CHIAKI_VIDEO_FPS_PRESET_30);
+    info.video_profile.bitrate = 4000;
     info.video_profile.codec = CHIAKI_CODEC_H264;
     static ChiakiSession session;
     ChiakiErrorCode err = chiaki_session_init(&session, &info, &s_log);
