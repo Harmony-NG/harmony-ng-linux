@@ -19,11 +19,12 @@ Register once, one of:
     ./remote_play key cross                             # while the picture runs; also "down" and "up"
 
 In `/etc/harmony-video.json` ([RF remotes](../docs/rf-remotes.md#a-camera-on-the-remotes-screen)), under
-`cameras`. The remote's Back key closes the picture, so Circle is another key here:
+`cameras`. The remote's Back key closes the picture, so Circle is another key here. With
+`"rotate": true` (`transpose=1`, sideways for the 9:16 screen), rotate the direction keys to match:
 
     "ps5": { "command": ["/data/harmony/bin/remote_play", "stream"], "slot": 1, "seconds": 3600, "rotate": true,
              "key_socket": "/run/harmony-remote-play.sock",
-             "keys": { "DirectionUp": "up", "DirectionDown": "down", "DirectionLeft": "left", "DirectionRight": "right",
+             "keys": { "DirectionUp": "left", "DirectionDown": "right", "DirectionLeft": "down", "DirectionRight": "up",
                        "Select": "cross", "Red": "circle", "Green": "triangle", "Yellow": "square", "Blue": "touchpad",
                        "Menu": "options", "Info": "create", "Guide": "ps", "Rewind": "l1", "FastForward": "r1" } }
 
