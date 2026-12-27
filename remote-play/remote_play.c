@@ -188,6 +188,11 @@ static bool ps5_wake(void) {
     return false;
 }
 
+#define LSTICK_LEFT  (1u << 28)
+#define LSTICK_RIGHT (1u << 29)
+#define LSTICK_UP    (1u << 30)
+#define LSTICK_DOWN  (1u << 31)
+
 static const struct { const char *name; uint32_t bit; } BUTTONS[] = {
     { "cross", CHIAKI_CONTROLLER_BUTTON_CROSS }, { "circle", CHIAKI_CONTROLLER_BUTTON_MOON },
     { "square", CHIAKI_CONTROLLER_BUTTON_BOX }, { "triangle", CHIAKI_CONTROLLER_BUTTON_PYRAMID },
@@ -198,6 +203,8 @@ static const struct { const char *name; uint32_t bit; } BUTTONS[] = {
     { "options", CHIAKI_CONTROLLER_BUTTON_OPTIONS }, { "create", CHIAKI_CONTROLLER_BUTTON_SHARE },
     { "touchpad", CHIAKI_CONTROLLER_BUTTON_TOUCHPAD }, { "ps", CHIAKI_CONTROLLER_BUTTON_PS },
     { "l2", CHIAKI_CONTROLLER_ANALOG_BUTTON_L2 }, { "r2", CHIAKI_CONTROLLER_ANALOG_BUTTON_R2 },
+    { "lstick_left", LSTICK_LEFT }, { "lstick_right", LSTICK_RIGHT },
+    { "lstick_up", LSTICK_UP }, { "lstick_down", LSTICK_DOWN },
 };
 #define BUTTON_COUNT (sizeof(BUTTONS) / sizeof(BUTTONS[0]))
 
@@ -213,6 +220,8 @@ static void send_buttons(ChiakiSession *s, uint32_t held) {
     st.buttons = held & 0xFFFF;
     st.l2_state = held & CHIAKI_CONTROLLER_ANALOG_BUTTON_L2 ? 0xFF : 0;
     st.r2_state = held & CHIAKI_CONTROLLER_ANALOG_BUTTON_R2 ? 0xFF : 0;
+    st.left_x = (int16_t)((held & LSTICK_RIGHT ? 32767 : 0) - (held & LSTICK_LEFT ? 32767 : 0));
+    st.left_y = (int16_t)((held & LSTICK_DOWN ? 32767 : 0) - (held & LSTICK_UP ? 32767 : 0));
     chiaki_session_set_controller_state(s, &st);
 }
 
