@@ -256,10 +256,8 @@ static void *key_worker(void *arg) {
 
 static bool on_video(uint8_t *buf, size_t size, int32_t lost, bool recovered, void *user) {
     (void)user;
-    if (lost > 0 && !recovered) {
+    if (lost > 0 && !recovered)
         fprintf(stderr, "video packet loss: %d (unrecovered)\n", (int)lost);
-        return false;
-    }
     while (size > 0) {
         ssize_t n = write(STDOUT_FILENO, buf, size);
         if (n < 0 && errno == EINTR) continue;
