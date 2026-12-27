@@ -46,6 +46,11 @@ KEYS = os.environ.get("HARMONY_VIDEO_KEYS", "/tmp/rf_picture_keys.sock")  # RF_P
 PICTURE_MAX = 64 * 1024
 START = re.compile(rb"\x00\x00\x01[\x00\xb3\xb8]")  # a picture, a sequence (a new start), a group of pictures
 ERRORS_MAX = 5
+# Matches transpose=1 (90 deg clockwise for sideways 9:16 screen): right becomes up, up becomes left, etc.
+ROTATE_KEYS = {
+    "up": "left", "down": "right", "left": "down", "right": "up",
+    "lstick_up": "lstick_left", "lstick_down": "lstick_right", "lstick_left": "lstick_down", "lstick_right": "lstick_up",
+}
 
 
 def config():
@@ -115,7 +120,10 @@ class Keys(threading.Thread):
 
     def __init__(self, cam):
         super().__init__(daemon=True)
-        self.names, self.to, self.slot = cam["keys"], cam["key_socket"], str(cam.get("slot", 1))
+        raw_keys = cam["keys"]
+        rotate = cam.get("rotate") and cam.get("rotate_keys", True)
+        self.names = {k: ROTATE_KEYS.get(v, v) for k, v in raw_keys.items()} if rotate else raw_keys
+        self.to, self.slot = cam["key_socket"], str(cam.get("slot", 1))
         self.down = None
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
         if os.path.lexists(KEYS):

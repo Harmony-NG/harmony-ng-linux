@@ -20,11 +20,14 @@ Register once, one of:
 
 In `/etc/harmony-video.json` ([RF remotes](../docs/rf-remotes.md#a-camera-on-the-remotes-screen)), under
 `cameras`. The remote's Back key closes the picture, so Circle is another key here. With
-`"rotate": true` (`transpose=1`, sideways for the 9:16 screen), rotate the direction keys to match:
+`"rotate": true` (`transpose=1`, sideways for the 9:16 screen), `harmony_video.py` automatically
+rotates `up`/`down`/`left`/`right` and `lstick_*` to match (set `"rotate_keys": false` to disable):
 
     "ps5": { "command": ["/data/harmony/bin/remote_play", "stream"], "slot": 1, "seconds": 3600, "rotate": true,
              "key_socket": "/run/harmony-remote-play.sock",
-             "keys": { "DirectionUp": "left", "DirectionDown": "right", "DirectionLeft": "down", "DirectionRight": "up",
+             "keys": { "DirectionUp": "lstick_up", "DirectionDown": "lstick_down",
+                       "DirectionLeft": "lstick_left", "DirectionRight": "lstick_right",
+                       "RockerUp": "up", "RockerDown": "down", "Ha2": "left", "Ha4": "right",
                        "Select": "cross", "Red": "circle", "Green": "triangle", "Yellow": "square", "Blue": "touchpad",
                        "Menu": "options", "Info": "create", "Guide": "ps", "Rewind": "l1", "FastForward": "r1" } }
 

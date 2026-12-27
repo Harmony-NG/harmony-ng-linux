@@ -47,7 +47,8 @@ struct keys { /* the file, written and read on this machine only */
 static ChiakiLog s_log;
 static pthread_mutex_t s_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t s_cond = PTHREAD_COND_INITIALIZER;
-static int s_done; /* 1: ended, 2: registration succeeded */
+static int s_done; /* 1: ended (error), 2: succeeded */
+static bool s_connected;
 static struct keys s_keys;
 
 static void log_line(ChiakiLogLevel level, const char *msg, void *user) {
@@ -274,7 +275,9 @@ static bool on_video(uint8_t *buf, size_t size, int32_t lost, bool recovered, vo
 
 static void on_event(ChiakiEvent *e, void *user) {
     (void)user;
-    if (e->type == CHIAKI_EVENT_LOGIN_PIN_REQUEST) {
+    if (e->type == CHIAKI_EVENT_CONNECTED) {
+        s_connected = true;
+    } else if (e->type == CHIAKI_EVENT_LOGIN_PIN_REQUEST) {
         fprintf(stderr, "the PS5 user has a login PIN: not supported\n");
         finish(1);
     } else if (e->type == CHIAKI_EVENT_QUIT) {
@@ -303,11 +306,11 @@ static int do_stream(void) {
     if (chiaki_session_start(&session) != CHIAKI_ERR_SUCCESS) return 1;
     pthread_t th;
     if (pthread_create(&th, NULL, key_worker, &session) == 0) pthread_detach(th);
-    wait_done();
+    int how = wait_done();
     chiaki_session_stop(&session);
     chiaki_session_join(&session);
     unlink(SOCKET_PATH);
-    return 0; /* the key thread ends with the process; the session is not freed under it */
+    return how == 2 ? 0 : 1; /* the key thread ends with the process; the session is not freed under it */
 }
 
 static int do_key(const char *name, const char *how) {
