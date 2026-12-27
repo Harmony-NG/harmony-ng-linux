@@ -63,8 +63,12 @@ def ffmpeg_command(cam):
     fps = min(25, max(1, int(cam.get("fps", 15))))
     # MPEG-1 knows no rates below 24: the pictures are labelled as 25 per second, and so is the bit rate
     kbit = min(1000, max(50, int(cam.get("kbit", 250)))) * 25 // fps
-    return ["ffmpeg", *([] if url == "-" else ["-nostdin"]), "-loglevel", "error", "-fflags", "nobuffer", "-flags", "low_delay", *options, "-i", url,
-            "-an", "-vf", f"fps={fps},{size}:force_divisible_by=2,setpts=N/25/TB", "-r", "25", "-pix_fmt", "yuv420p",
+    # A raw H.264 pipe (e.g. PS5 Remote Play) has no timestamps: nobuffer/low_delay and the fps filter
+    # drop every frame before ffmpeg initializes the encoder.
+    low_lat = [] if url == "-" else ["-fflags", "nobuffer", "-flags", "low_delay"]
+    vf_fps = "" if url == "-" else f"fps={fps},"
+    return ["ffmpeg", *([] if url == "-" else ["-nostdin"]), "-loglevel", "error", *low_lat, *options, "-i", url,
+            "-an", "-vf", f"{vf_fps}{size}:force_divisible_by=2,setpts=N/25/TB", "-r", "25", "-pix_fmt", "yuv420p",
             "-c:v", "mpeg1video", "-bf", "0", "-g", str(2 * fps), "-b:v", f"{kbit}k", "-maxrate", f"{kbit * 3 // 2}k",
             "-bufsize", f"{kbit // 2}k", "-flush_packets", "1", "-f", "mpeg1video", "-"]
 
