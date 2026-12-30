@@ -2,8 +2,8 @@
 
 Everything [harmony-ng](https://github.com/Harmony-NG/harmony-ng) does, without a Logitech Harmony
 Hub. Logitech no longer makes Harmony products; this project runs harmony-ng on Linux: any host with
-systemd running Debian 12 or newer, Raspberry Pi OS included (x86_64, arm64, or 32-bit on an ARMv7
-CPU or newer). A home server you already run works; if you have no Linux box, a Raspberry Pi is the
+systemd running Debian 12 or newer (Raspberry Pi OS included) or Ubuntu 24.04 or newer, on x86_64,
+arm64, or 32-bit ARMv7 or newer. A home server you already run works; if you have no Linux box, a Raspberry Pi is the
 cheapest hardware for it. For IR, the kernel drives an IR LED and receiver (GPIO pins or USB).
 Activities, devices, IR, Bluetooth, plugins, MQTT, Home Assistant and the web UI are harmony-ng's
 own.
@@ -26,8 +26,8 @@ own.
 
 ## Quick start
 
-**Already have a Linux box?** A Debian server you already run works as it is (tested on an x86_64
-Debian server with its own Bluetooth). The only thing to buy is a Bluetooth LE remote, plus a USB
+**Already have a Linux box?** A Debian or Ubuntu server you already run works as it is (tested on
+Ubuntu Server 24.04, bare metal on an Intel J-series mini PC, with its own Bluetooth). The only thing to buy is a Bluetooth LE remote, plus a USB
 Bluetooth adapter (about $10) if the server has no Bluetooth
 ([Bluetooth adapter](docs/other-boards.md#bluetooth-adapter)). Go straight to [Install](#install).
 
@@ -65,7 +65,7 @@ choose "harmony-ng" as the operating system, and enter the Wi-Fi network, user a
 After the first boot the web UI is at `http://<hostname>.local:8089/`. More:
 [Raspberry Pi](docs/raspberry-pi.md).
 
-**Any board** (64-bit or 32-bit Raspberry Pi OS, Debian 12 or newer; arm64, armhf or x86_64): this
+**Any board** (64-bit or 32-bit Raspberry Pi OS, Debian 12 or newer, Ubuntu 24.04 or newer; arm64, armhf or x86_64): this
 line installs the latest release, and running it again updates to the newest one:
 
 ```sh
@@ -115,8 +115,8 @@ update routes answer 501, and the `get.sh` line updates.
 
 **Work in progress.** Builds and tests run on arm64, armhf (under qemu) and x86_64, in containers,
 with the kernel's `rc-loopback` IR device and BlueZ's virtual Bluetooth controllers. The first
-hardware tests are on a Raspberry Pi 3A+, in a 3D-printed case, and on an x86_64 Debian server with
-its own Bluetooth controller.
+hardware tests are on a Raspberry Pi 3A+, in a 3D-printed case, and on Ubuntu Server 24.04 on an
+Intel J-series mini PC (x86_64, bare metal) with its own Bluetooth controller.
 
 A possible future RISC-V Linux target, the ESP32-S31, is tracked in
 [discussion #7](https://github.com/Harmony-NG/harmony-ng-linux/discussions/7), for when boards and

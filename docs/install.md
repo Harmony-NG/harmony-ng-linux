@@ -5,8 +5,8 @@ other board, or a Pi that already runs Raspberry Pi OS, use `get.sh`.
 
 ## get.sh
 
-On the board (64-bit or 32-bit Raspberry Pi OS, Debian 12 or newer), one line installs the latest
-release, and running it again updates to the newest one:
+On the board (64-bit or 32-bit Raspberry Pi OS, Debian 12 or newer, Ubuntu 24.04 or newer), one line
+installs the latest release, and running it again updates to the newest one:
 
 ```sh
 curl -fsSL https://github.com/Harmony-NG/harmony-ng-linux/releases/latest/download/get.sh | sudo sh
