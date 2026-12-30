@@ -1,10 +1,12 @@
 # harmony-ng-linux
 
 Everything [harmony-ng](https://github.com/Harmony-NG/harmony-ng) does, without a Logitech Harmony
-Hub. Logitech no longer makes Harmony products; this project runs harmony-ng on hardware you can
-still buy: a Raspberry Pi with Raspberry Pi OS or Debian (64-bit, or 32-bit on an ARMv7 CPU or
-newer), or any Linux host with systemd whose kernel drives an IR LED and receiver. Activities,
-devices, IR, Bluetooth, plugins, MQTT, Home Assistant and the web UI are harmony-ng's own.
+Hub. Logitech no longer makes Harmony products; this project runs harmony-ng on Linux: any host with
+systemd running Debian 12 or newer, Raspberry Pi OS included (x86_64, arm64, or 32-bit on an ARMv7
+CPU or newer). A home server you already run works; if you have no Linux box, a Raspberry Pi is the
+cheapest hardware for it. For IR, the kernel drives an IR LED and receiver (GPIO pins or USB).
+Activities, devices, IR, Bluetooth, plugins, MQTT, Home Assistant and the web UI are harmony-ng's
+own.
 
 ## Features
 
@@ -24,16 +26,21 @@ devices, IR, Bluetooth, plugins, MQTT, Home Assistant and the web UI are harmony
 
 ## Quick start
 
-**Already have a Raspberry Pi or another Linux box?** Go straight to [Install](#install).
+**Already have a Linux box?** A Debian server you already run works as it is (tested on an x86_64
+Debian server with its own Bluetooth). The only thing to buy is a Bluetooth LE remote, plus a USB
+Bluetooth adapter (about $10) if the server has no Bluetooth
+([Bluetooth adapter](docs/other-boards.md#bluetooth-adapter)). Go straight to [Install](#install).
 
-**Starting from nothing?** The cheapest setup is a Raspberry Pi 3, a microSD card and a Bluetooth
-remote, about $55 to $70. That controls devices over the network and HDMI-CEC. Add one of the IR
-options to learn and send IR codes as a Harmony Hub does.
+**Starting from nothing?** A Raspberry Pi is the cheapest Linux hardware for it. The cheapest setup
+is a Pi Zero 2 W, a microSD card and a Bluetooth remote, about $35 to $50. The Zero 2 W is not tested
+yet, and HDMI-CEC on it needs a mini-HDMI adapter ([Pi Zero 2 W](docs/raspberry-pi.md#pi-zero-2-w)).
+The tested board is a Pi 3A+: about $55 to $70 for the same setup. Either controls devices over the
+network and HDMI-CEC. Add one of the IR options to learn and send IR codes as a Harmony Hub does.
 
 | Part | Needed | About | Where |
 | :--- | :--- | :--- | :--- |
-| **Raspberry Pi 3** (Model B, B+ or A+; a Pi 4, 5 or Zero 2 W works too) | Required | $25 – $45 | [Micro Center](https://www.microcenter.com/product/601561/raspberry-pi-3-model-b) · [Amazon](https://www.amazon.com/dp/B0BNJPL4MW) · [Raspberry Pi resellers](https://www.raspberrypi.com/products/raspberry-pi-3-model-b-plus/) · [eBay](https://www.ebay.com/sch/i.html?_nkw=raspberry+pi+3) |
-| **Power supply** (micro-USB, 5 V, at least 2.5 A, for a Pi 3) | Required | $0 – $10 | a phone charger you already have works if it gives 2.5 A, or buy one: [Micro Center](https://www.microcenter.com/product/510437/micro-connectors-micro-usb-5v-25a-power-adapter-with-on-off-switch-for-raspberry-pi) · [Amazon](https://www.amazon.com/dp/B00MARDJZ4) · [official](https://www.raspberrypi.com/products/micro-usb-power-supply/) |
+| **Raspberry Pi**: a Pi 3 (Model B, B+ or A+; tested on a 3A+), or a Zero 2 W (cheapest, not tested yet; [differences](docs/raspberry-pi.md#pi-zero-2-w)). A Pi 4 or 5 works too | Required | $15 – $45 | [Zero 2 W: Raspberry Pi resellers](https://www.raspberrypi.com/products/raspberry-pi-zero-2-w/) · Pi 3: [Micro Center](https://www.microcenter.com/product/601561/raspberry-pi-3-model-b) · [Amazon](https://www.amazon.com/dp/B0BNJPL4MW) · [Raspberry Pi resellers](https://www.raspberrypi.com/products/raspberry-pi-3-model-b-plus/) · [eBay](https://www.ebay.com/sch/i.html?_nkw=raspberry+pi+3) |
+| **Power supply** (micro-USB, 5 V, at least 2.5 A, for a Pi 3 or Zero 2 W) | Required | $0 – $10 | a phone charger you already have works if it gives 2.5 A, or buy one: [Micro Center](https://www.microcenter.com/product/510437/micro-connectors-micro-usb-5v-25a-power-adapter-with-on-off-switch-for-raspberry-pi) · [Amazon](https://www.amazon.com/dp/B00MARDJZ4) · [official](https://www.raspberrypi.com/products/micro-usb-power-supply/) |
 | **microSD card** (16 or 32 GB, Class 10 / U1) | Required | $7 – $10 | any brand: [Best Buy](https://www.bestbuy.com/site/searchpage.jsp?st=32gb+microsd) · [Walmart](https://www.walmart.com/search?q=32gb+microsd) · [Amazon](https://www.amazon.com/s?k=32gb+microsd+card) |
 | **Bluetooth remote**: onn. Google TV voice remote (tested) | Recommended: the web app works as a remote too | $13 – $15 | [Walmart](https://www.walmart.com/ip/13709308534) · [eBay](https://www.ebay.com/sch/i.html?_nkw=onn+google+tv+voice+remote) · [Amazon (a compatible replacement)](https://www.amazon.com/dp/B0CWD5R4JV) |
 | **IR, wired to the Pi**: 38 kHz IR receiver and transmitter modules, with DuPont wires (tested) | Optional: IR send and learn | $8 – $12 | [Amazon](https://www.amazon.com/s?k=38khz+ir+receiver+transmitter+module+kit) · [eBay](https://www.ebay.com/sch/i.html?_nkw=38khz+ir+receiver+transmitter+module+kit) · [Micro Center](https://www.microcenter.com/product/655599/sparkfun-electronics-infrared-control-kit) (bare receivers and LEDs with resistors, not modules). [Wiring](docs/raspberry-pi.md#ir-wiring) |
@@ -108,7 +115,8 @@ update routes answer 501, and the `get.sh` line updates.
 
 **Work in progress.** Builds and tests run on arm64, armhf (under qemu) and x86_64, in containers,
 with the kernel's `rc-loopback` IR device and BlueZ's virtual Bluetooth controllers. The first
-hardware tests are on a Raspberry Pi 3A+, in a 3D-printed case.
+hardware tests are on a Raspberry Pi 3A+, in a 3D-printed case, and on an x86_64 Debian server with
+its own Bluetooth controller.
 
 A possible future RISC-V Linux target, the ESP32-S31, is tracked in
 [discussion #7](https://github.com/Harmony-NG/harmony-ng-linux/discussions/7), for when boards and
