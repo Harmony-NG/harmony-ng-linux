@@ -49,22 +49,28 @@ install.sh copies `RELEASE` to `/data/harmony/RELEASE`.
 ### The release token (one time)
 
 GitHub doesn't let a workflow's own token start other workflows. So a PR it opens would never get its
-CI, and a tag it pushes would never be released. The automation uses a token in the repository
-secret `RELEASE_BOT_TOKEN`. Without the secret, the workflows only warn and do nothing.
+CI, and a tag it pushes would never be released. Three jobs need another token: `core update`,
+`auto-release` in CI, and `Release`. They take it from, in this order:
 
-1. Make a fine-grained personal access token (Settings → Developer settings → Personal access tokens
-   → Fine-grained tokens → Generate new token):
-   - repository access: only `harmony-ng-linux`;
-   - permissions: Contents read and write, Pull requests read and write;
-   - expiration: up to a year.
-2. Save it in the repository: Settings → Secrets and variables → Actions → New repository secret,
-   named `RELEASE_BOT_TOKEN`.
-3. Turn on Settings → General → Pull Requests → **Allow auto-merge**.
-4. Before the token expires, make a new one and replace the secret. GitHub emails a reminder.
+1. **The Harmony-NG GitHub App**, when the repository variable `RELEASE_APP_CLIENT_ID` is set.
+   `actions/create-github-app-token` (v3.5.0 or later) gets the App's token with the job's OIDC
+   token (`id-token: write`), with no private key: the App trusts `core-update.yml`, `ci.yml` and
+   `release.yml` on `main` ([workload federation](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/workload-federation-in-github-apps)).
+   An organization owner sets it up:
+   - a private App of the organization, installed on `harmony-ng-linux` only;
+   - repository permissions: Contents read and write, Pull requests read and write; no webhook;
+   - its client ID in Settings → Secrets and variables → Actions → Variables, as
+     `RELEASE_APP_CLIENT_ID`.
 
-After the move into the organization, replace the personal token with a Harmony-NG GitHub App, so
-that nothing depends on one person's account. In the workflows, an `actions/create-github-app-token`
-step then produces the token.
+   If workload federation (in public preview) gives trouble, add a private key of the App as a
+   secret and pass it to the three `create-github-app-token` steps as `private-key`.
+2. **The secret `RELEASE_BOT_TOKEN`**, a fine-grained personal token (repository access: only
+   `harmony-ng-linux`, resource owner Harmony-NG; Contents and Pull requests read and write). It
+   stays until a core update and a release have worked with the App, and is then deleted.
+
+With neither, `core update` and `auto-release` only warn and do nothing, and `Release` fails.
+
+Also: Settings → General → Pull Requests → **Allow auto-merge** must be on.
 
 ## Where the project's address is written
 
@@ -94,8 +100,8 @@ Most of the project does not write down its own address:
   deletion or force push; required checks `build-test (arm64)`, `build-test (armhf)` and
   `build-test (x86_64)`; no bypass), auto-merge, auto-delete of head branches, the workflows and
   `RELEASE_BOT_TOKEN`.
-- **Still to do:** replace `RELEASE_BOT_TOKEN`, still a personal token, with an organization GitHub
-  App ([above](#the-release-token-one-time)).
+- **Still to do:** the Harmony-NG GitHub App for the release token, then delete `RELEASE_BOT_TOKEN`
+  ([above](#the-release-token-one-time), [#26](https://github.com/Harmony-NG/harmony-ng-linux/issues/26)).
 - A local checkout from before the move:
   `git remote set-url origin https://github.com/Harmony-NG/harmony-ng-linux.git`
 

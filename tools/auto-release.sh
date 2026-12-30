@@ -8,7 +8,7 @@
 #                                    core (v4.0.1-2 after v4.0.1-1)
 #   ... [--dry-run]
 #
-# The push needs a token whose pushes start workflows (RELEASE_BOT_TOKEN), not the workflow's own.
+# The push needs a token whose pushes start workflows (the release token, MAINTAINING.md), not the workflow's own.
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 . "$HERE/tools/release-lib.sh"
