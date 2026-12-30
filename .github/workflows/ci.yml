@@ -1,7 +1,11 @@
 name: CI
 
 on:
+  # not other branches: a pull request would get two runs, and auto-merge gives up when one passes the
+  # required check while the other's is still pending
   push:
+    branches: [main]
+    tags: ['**']
   pull_request:
   # by hand (Actions, Run workflow): also builds the Raspberry Pi image, without publishing anything
   workflow_dispatch:
