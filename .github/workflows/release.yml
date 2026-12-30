@@ -15,15 +15,32 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # the App's token without a key (MAINTAINING.md)
     steps:
+      # The release token (MAINTAINING.md): the workflow's own one cannot start other workflows.
+      # The Harmony-NG App's when the variable RELEASE_APP_CLIENT_ID is set, else RELEASE_BOT_TOKEN.
       - name: Token
+        id: token
         env:
+          APP: ${{ vars.RELEASE_APP_CLIENT_ID }}
           TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
         run: |
-          [ -n "$TOKEN" ] || { echo "::error::RELEASE_BOT_TOKEN is not set (MAINTAINING.md): a tag pushed without it does not start CI"; exit 1; }
+          if [ -n "$APP" ]; then
+            echo "app=1" >> "$GITHUB_OUTPUT"
+          elif [ -z "$TOKEN" ]; then
+            echo "::error::neither RELEASE_APP_CLIENT_ID nor RELEASE_BOT_TOKEN is set (MAINTAINING.md): a tag pushed without one does not start CI"
+            exit 1
+          fi
+      - uses: actions/create-github-app-token@v3.5.0
+        id: app
+        if: steps.token.outputs.app == '1'
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
       - uses: actions/checkout@v4
         with:
           ref: main
-          token: ${{ secrets.RELEASE_BOT_TOKEN }}
+          token: ${{ steps.app.outputs.token || secrets.RELEASE_BOT_TOKEN }}
       - name: Tag the next release
         run: tools/auto-release.sh next
