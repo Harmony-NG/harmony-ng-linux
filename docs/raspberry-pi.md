@@ -80,12 +80,16 @@ tested Pi 3A+, so it should work the same way, but it has not been tested yet. W
   a hub too.
 - **Wi-Fi:** 2.4 GHz only, on the antenna that Bluetooth uses too, so a Bluetooth remote may answer
   more slowly on a busy network.
-- The [case](#case) is for a Pi 3A+.
+- It has its own [case](#case), with a lid for IR wires to modules outside it.
 
 ## Case
 
-[3d-prints](../3d-prints/) has a 3D-printable case for a Pi 3A+, as `.3mf` and `.stl`, printed with
-no supports. Four versions hold the IR LED and the receiver, wired as above, in brackets in the lid;
-they differ in height (64.5 or 40.5 mm) and in which ports are open. A fifth, 28.5 mm high, has no IR
-brackets, for a USB IR device or no IR. Its README lists the parts, which lid goes with which base,
-and the screws.
+[3d-prints](../3d-prints/) has 3D-printable cases, as `.3mf` and `.stl`:
+
+- **Pi 3A+** ([pi-3a-plus](../3d-prints/pi-3a-plus/)), printed with no supports. Four versions hold
+  the IR LED and the receiver, wired as above, in brackets in the lid; they differ in height (64.5 or
+  40.5 mm) and in which ports are open. A fifth, 28.5 mm high, has no IR brackets, for a USB IR device
+  or no IR. Its README lists the parts, which lid goes with which base, and the screws.
+- **Pi Zero 2 W** ([pi-zero-2w](../3d-prints/pi-zero-2w/)): a snap-fit case, 70.6 × 35.6 mm, with
+  every port open. Its closed lid is for a USB IR device or no IR; its GPIO lid has a slot for the
+  Dupont wires to IR modules outside the case.

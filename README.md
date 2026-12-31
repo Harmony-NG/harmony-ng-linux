@@ -21,8 +21,8 @@ own.
   Linux-only **HDMI-CEC** plugin, which uses a Pi's HDMI port to control and read the power, volume
   and input of the TV, receiver and players. It is not in the plugin store yet: install it from its
   release ([HDMI-CEC](docs/raspberry-pi.md#hdmi-cec)).
-- **A ready Raspberry Pi image** for Raspberry Pi Imager, and a 3D-printable
-  [Pi 3A+ case](3d-prints/).
+- **A ready Raspberry Pi image** for Raspberry Pi Imager, and 3D-printable cases for a
+  [Pi 3A+ and a Pi Zero 2 W](3d-prints/).
 
 ## Quick start
 
@@ -46,7 +46,7 @@ network and HDMI-CEC. Add one of the IR options to learn and send IR codes as a 
 | **IR, wired to the Pi**: 38 kHz IR receiver and transmitter modules, with DuPont wires (tested) | Optional: IR send and learn | $8 – $12 | [Amazon](https://www.amazon.com/s?k=38khz+ir+receiver+transmitter+module+kit) · [eBay](https://www.ebay.com/sch/i.html?_nkw=38khz+ir+receiver+transmitter+module+kit) · [Micro Center](https://www.microcenter.com/product/655599/sparkfun-electronics-infrared-control-kit) (bare receivers and LEDs with resistors, not modules). [Wiring](docs/raspberry-pi.md#ir-wiring) |
 | **IR over USB**: a Windows Media Center (`mceusb`) transceiver, or the [Irdroid USB transceiver](https://irdroid.com/diy-store/) (kernel `ir_toy` driver). Should work: not tested yet | Optional: IR send and learn, no wiring | $15 – $35 | [Amazon](https://www.amazon.com/s?k=mce+usb+ir+transceiver+blaster) · [eBay](https://www.ebay.com/sch/i.html?_nkw=mceusb+ir+transceiver) · [Irdroid](https://irdroid.com/diy-store/). Many MCE receivers only receive: for sending, pick one with IR blaster jacks. [USB IR](docs/other-boards.md#ir-without-gpio-usb-and-built-in-receivers) |
 | **nRF52840 USB dongle** (Nordic PCA10059), for Harmony Elite and Companion RF remotes | Optional, from the next harmony-ng release | $10 – $15 | [Nordic](https://www.nordicsemi.com/Products/Development-hardware/nRF52840-Dongle) · [Amazon](https://www.amazon.com/s?k=nrf52840+dongle+pca10059) (make sure it is the PCA10059). [RF remotes](docs/rf-remotes.md) |
-| **Case** for a Pi 3A+, with holders for the IR LED and receiver | Optional | 3D print | [3d-prints](3d-prints/) |
+| **Case** for a Pi 3A+ (holders for the IR LED and receiver) or a Pi Zero 2 W | Optional | 3D print | [3d-prints](3d-prints/) |
 
 Prices are rough, in US dollars; any equivalent part works. Micro Center, Best Buy and Walmart
 stock varies by store: check before you go. We found no store chain with the USB IR options or the
