@@ -32,8 +32,7 @@ file wins when both are set. Only the file reaches the web UI's system info, tho
 hub_daemon: with `BT_HCI_DEV` alone it reports `hci0`. `hciconfig` or `ls /sys/class/bluetooth`
 lists the controllers.
 
-hub_btstack follows the setting from the next harmony-ng release (after v4.0.1); until then it
-always takes `hci0`.
+hub_btstack follows the setting from v4.1.3-1; v4.0.1-1 always takes `hci0`.
 
 ## Waking a PlayStation
 

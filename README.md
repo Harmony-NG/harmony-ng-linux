@@ -1,12 +1,16 @@
 # harmony-ng-linux
 
-Everything [harmony-ng](https://github.com/Harmony-NG/harmony-ng) does, without a Logitech Harmony
-Hub. Logitech no longer makes Harmony products; this project runs harmony-ng on Linux: any host with
+Everything [harmony-ng](https://harmony-ng.dev) ([GitHub](https://github.com/Harmony-NG/harmony-ng)) does, without a
+Logitech Harmony Hub. Logitech no longer makes Harmony products; this project runs harmony-ng on Linux: any host with
 systemd running Debian 12 or newer (Raspberry Pi OS included) or Ubuntu 24.04 or newer, on x86_64,
 arm64, or 32-bit ARMv7 or newer. A home server you already run works; if you have no Linux box, a Raspberry Pi is the
 cheapest hardware for it. For IR, the kernel drives an IR LED and receiver (GPIO pins or USB).
 Activities, devices, IR, Bluetooth, plugins, MQTT, Home Assistant and the web UI are harmony-ng's
 own.
+
+**Have a Harmony Hub?** This project is for running harmony-ng without one. To put harmony-ng on a
+Hub, use the official installer for Windows, macOS or Linux from
+[harmony-ng.dev](https://harmony-ng.dev/#downloads).
 
 ## Features
 
@@ -16,7 +20,7 @@ own.
 - **Bluetooth:** remotes and Bluetooth HID output, on the board's own controller or a USB adapter
   ([other boards](docs/other-boards.md#bluetooth-adapter)).
 - **Harmony RF remotes** (Harmony Elite, Companion) through an nRF52840 USB dongle in place of the
-  Hub's CC2544 radio ([RF remotes](docs/rf-remotes.md)). Arrives with the next harmony-ng release.
+  Hub's CC2544 radio ([RF remotes](docs/rf-remotes.md)), from v4.1.3-1.
 - **Plugins** from the plugin store's `linux-arm64`, `linux-armhf` and `linux-x86_64` builds, and the
   Linux-only **HDMI-CEC** plugin, which uses a Pi's HDMI port to control and read the power, volume
   and input of the TV, receiver and players. It is not in the plugin store yet: install it from its
@@ -45,7 +49,7 @@ network and HDMI-CEC. Add one of the IR options to learn and send IR codes as a 
 | **Bluetooth remote**: onn. Google TV voice remote (tested) | Recommended: the web app works as a remote too | $13 – $15 | [Walmart](https://www.walmart.com/ip/13709308534) · [eBay](https://www.ebay.com/sch/i.html?_nkw=onn+google+tv+voice+remote) · [Amazon (a compatible replacement)](https://www.amazon.com/dp/B0CWD5R4JV) |
 | **IR, wired to the Pi**: 38 kHz IR receiver and transmitter modules, with DuPont wires (tested) | Optional: IR send and learn | $8 – $12 | [Amazon](https://www.amazon.com/s?k=38khz+ir+receiver+transmitter+module+kit) · [eBay](https://www.ebay.com/sch/i.html?_nkw=38khz+ir+receiver+transmitter+module+kit) · [Micro Center](https://www.microcenter.com/product/655599/sparkfun-electronics-infrared-control-kit) (bare receivers and LEDs with resistors, not modules). [Wiring](docs/raspberry-pi.md#ir-wiring) |
 | **IR over USB**: a Windows Media Center (`mceusb`) transceiver, or the [Irdroid USB transceiver](https://irdroid.com/diy-store/) (kernel `ir_toy` driver). Should work: not tested yet | Optional: IR send and learn, no wiring | $15 – $35 | [Amazon](https://www.amazon.com/s?k=mce+usb+ir+transceiver+blaster) · [eBay](https://www.ebay.com/sch/i.html?_nkw=mceusb+ir+transceiver) · [Irdroid](https://irdroid.com/diy-store/). Many MCE receivers only receive: for sending, pick one with IR blaster jacks. [USB IR](docs/other-boards.md#ir-without-gpio-usb-and-built-in-receivers) |
-| **nRF52840 USB dongle** (Nordic PCA10059), for Harmony Elite and Companion RF remotes | Optional, from the next harmony-ng release | $10 – $15 | [Nordic](https://www.nordicsemi.com/Products/Development-hardware/nRF52840-Dongle) · [Amazon](https://www.amazon.com/s?k=nrf52840+dongle+pca10059) (make sure it is the PCA10059). [RF remotes](docs/rf-remotes.md) |
+| **nRF52840 USB dongle** (Nordic PCA10059), for Harmony Elite and Companion RF remotes | Optional | $10 – $15 | [Nordic](https://www.nordicsemi.com/Products/Development-hardware/nRF52840-Dongle) · [Amazon](https://www.amazon.com/s?k=nrf52840+dongle+pca10059) (make sure it is the PCA10059). [RF remotes](docs/rf-remotes.md) |
 | **Case** for a Pi 3A+ (holders for the IR LED and receiver) or a Pi Zero 2 W | Optional | 3D print | [3d-prints](3d-prints/) |
 
 Prices are rough, in US dollars; any equivalent part works. Micro Center, Best Buy and Walmart
@@ -94,19 +98,17 @@ Core keeps no Linux-specific code; changes core needs go there as pull requests.
 | Wi-Fi, Ethernet, network settings | web UI (`network_manager.sh`, `wpa_cli`) | the OS (Raspberry Pi Imager, NetworkManager); the routes answer 501 |
 | Hostname | set from the hub name | unchanged |
 | Clock | SNTP in hub_daemon | the OS (systemd-timesyncd) |
-| Updates | OTA (`update.sh`) | from the web UI too, with this project's `update.sh`: signed `linux-<arch>` releases only, the old release back when hub_daemon does not start ¹ ([Install](docs/install.md#updates)). Or the `get.sh` line again |
+| Updates | OTA (`update.sh`) | from the web UI too, with this project's `update.sh`: signed `linux-<arch>` releases only, the old release back when hub_daemon does not start, from v4.1.3-1 ¹ ([Install](docs/install.md#updates)). Or the `get.sh` line again |
 | Factory reset, USB storage, kernel packages | Hub scripts | 501 |
 | Reboot | `safe_reboot.sh` | `systemctl reboot` |
 | hub_id | mfg partition (else the ath0 MAC) | the Wi-Fi adapter's MAC (else the default route's adapter) |
 | IR | `/dev/i2s` | the kernel's LIRC devices (`/dev/lirc*`) |
-| Bluetooth | CSR8811 over BCSP | a controller over the HCI user channel: `hci0`, or another from the next harmony-ng release ² ([Bluetooth adapter](docs/other-boards.md#bluetooth-adapter)) |
-| RF remotes | CC2544 on SPI (`/dev/rfspi`) | an nRF52840 USB dongle (`/dev/harmony-rf`) from the next harmony-ng release ² ([RF remotes](docs/rf-remotes.md)) |
+| Bluetooth | CSR8811 over BCSP | a controller over the HCI user channel: `hci0` or another ([Bluetooth adapter](docs/other-boards.md#bluetooth-adapter)) |
+| RF remotes | CC2544 on SPI (`/dev/rfspi`) | an nRF52840 USB dongle (`/dev/harmony-rf`) ([RF remotes](docs/rf-remotes.md)) |
 | Plugins | all | the plugin store's `linux-arm64`, `linux-armhf` and `linux-x86_64` builds, and `"platform": "any"` ones. HDMI-CEC from its release ([HDMI-CEC](docs/raspberry-pi.md#hdmi-cec)). `ps5-wake`'s cold wake needs a CSR Bluetooth controller ([other boards](docs/other-boards.md#waking-a-playstation)) |
 
-¹ From the next harmony-ng release, the first with harmony-ng#960 (now in `main`): until then the
-update routes answer 501, and the `get.sh` line updates.
-² Already in harmony-ng's `main`; a new harmony-ng release reaches harmony-ng-linux by itself within
-6 hours ([MAINTAINING.md](MAINTAINING.md#releases)).
+¹ v4.1.3-1 is the first release with online updates (core v4.1.3 has harmony-ng#960). A box on
+v4.0.1-1 updates once with the `get.sh` line; after that the web UI's update page works.
 
 `GET /api/system-info` reports `"platform": "linux"`. The reporting routes (`/api/network-status`,
 `/api/update-status`, `GET /api/usb-storage`) still answer.
@@ -131,6 +133,11 @@ Espressif's Linux BSP mature.
 - [RF remotes](docs/rf-remotes.md): Harmony RF remotes with an nRF52840 USB dongle
 - [Building](docs/building.md): build from source, cross-compile, tests
 - [MAINTAINING.md](MAINTAINING.md): core updates, releases, moving into the organization
+
+**Help:** for harmony-ng itself (activities, devices, the web UI, plugins), see
+[harmony-ng.dev/support](https://harmony-ng.dev/support/) and the
+[harmony-ng discussions](https://github.com/Harmony-NG/harmony-ng/discussions). For anything about
+running it on Linux, open an [issue here](https://github.com/Harmony-NG/harmony-ng-linux/issues).
 
 ## License
 

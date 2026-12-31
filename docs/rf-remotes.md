@@ -6,9 +6,8 @@ nRF52840 USB dongle (Nordic PCA10059 or a compatible one) into one. Take the DFU
 [latest release](https://github.com/Harmony-NG/harmony-ng-rf-dongle/releases/latest); its
 [README](https://github.com/Harmony-NG/harmony-ng-rf-dongle#flash) explains how to flash it. This works on any board, not only a Raspberry Pi.
 
-`hub_rf` comes with core's harmony-ng#953, which is in harmony-ng's `main`: the first harmony-ng
-release with it brings `hub_rf` into this project's packages by itself. Until then a package has no
-`hub_rf`, and install.sh installs none of the below.
+`hub_rf` (core's harmony-ng#953) is in this project's packages from v4.1.3-1. An older package has
+no `hub_rf`, and its install.sh installs none of the below.
 
 ## Setup
 
