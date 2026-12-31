@@ -1,12 +1,12 @@
 # harmony-ng-linux
 
-Everything [harmony-ng](https://harmony-ng.dev) ([GitHub](https://github.com/Harmony-NG/harmony-ng)) does, without a
-Logitech Harmony Hub. Logitech no longer makes Harmony products; this project runs harmony-ng on Linux: any host with
-systemd running Debian 12 or newer (Raspberry Pi OS included) or Ubuntu 24.04 or newer, on x86_64,
-arm64, or 32-bit ARMv7 or newer. A home server you already run works; if you have no Linux box, a Raspberry Pi is the
-cheapest hardware for it. For IR, the kernel drives an IR LED and receiver (GPIO pins or USB).
-Activities, devices, IR, Bluetooth, plugins, MQTT, Home Assistant and the web UI are harmony-ng's
-own.
+Everything [harmony-ng](https://harmony-ng.dev) ([GitHub](https://github.com/Harmony-NG/harmony-ng))
+does, without a Logitech Harmony Hub. Logitech no longer makes Harmony products; this project runs
+harmony-ng on Linux: any host with systemd running Debian 12 or newer (Raspberry Pi OS included) or
+Ubuntu 24.04 or newer, on x86_64, arm64, or 32-bit ARMv7 or newer. A home server you already run
+works; if you have no Linux box, a Raspberry Pi is the cheapest hardware for it. For IR, the kernel
+drives an IR LED and receiver (GPIO pins or USB). Activities, devices, IR, Bluetooth, plugins, MQTT,
+Home Assistant and the web UI are harmony-ng's own.
 
 **Have a Harmony Hub?** This project is for running harmony-ng without one. To put harmony-ng on a
 Hub, use the official installer for Windows, macOS or Linux from
