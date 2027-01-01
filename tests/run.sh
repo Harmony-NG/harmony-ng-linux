@@ -2,6 +2,7 @@
 # This project's unit tests, with AddressSanitizer and UBSan, against the core headers in core/:
 #   tests/test_ir_lirc.c        the LIRC IR backend through FIFOs
 #   tests/test_platform_linux.c the platform answers
+#   tests/test_harmony_video.py camera pictures for a screen remote, with a fake ffmpeg and hub_rf
 #   tests/test_get.sh           the one-line install (install/get.sh, tools/release-assets.sh)
 #   tests/test_wifi.sh          the image's Wi-Fi from Imager (image/harmony-ng-wifi.py)
 #   tests/test_release_tools.sh the release automation's decisions (tools/release-lib.sh)
@@ -36,6 +37,7 @@ $RUN "$OUT/test_ir_lirc" || fail=1
 
 $CC $CFLAGS -I"$HERE/src" -o "$OUT/test_platform_linux" "$HERE/tests/test_platform_linux.c"
 $RUN "$OUT/test_platform_linux" || fail=1
+python3 "$HERE/tests/test_harmony_video.py" || fail=1
 # ... and a build with online updates (build.sh, when core takes them)
 $CC $CFLAGS -DHARMONY_LINUX_OTA=1 -DHARMONY_LINUX_REPO='"Example-Org/harmony-ng-linux"' -I"$HERE/src" \
   -o "$OUT/test_platform_linux_ota" "$HERE/tests/test_platform_linux.c"

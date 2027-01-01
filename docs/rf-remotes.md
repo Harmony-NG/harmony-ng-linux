@@ -50,3 +50,28 @@ USB or from a Harmony Hub.
 
 With a Harmony Elite on an aarch64 Linux box: pairing, buttons, activity and config sync, and remote
 updates over RF. Logs: `journalctl -u hub_rf`.
+
+## A camera on the remote's screen
+
+A Harmony Elite that runs Linux 6.18 can show a camera: a doorbell, a baby monitor. The picture comes
+over the remote's radio: up to 15 pictures per second, no sound. The camera's password stays on this
+machine.
+
+It needs a harmony-ng core newer than v4.1.3 on both sides, in `hub_rf` and on the remote
+(harmony-ng#1266 and #1267). An older `hub_rf` has no `/api/rf/picture` and answers 404.
+
+1. `apt install ffmpeg`
+2. Write `/etc/harmony-video.json` and `chmod 600` it:
+
+   ```json
+   { "token": "a long random text",
+     "cameras": { "door": { "url": "rtsp://user:password@192.168.1.20/stream1", "slot": 1, "seconds": 60 } } }
+   ```
+
+3. `systemctl enable --now harmony_video`
+4. Try it: `python3 /data/harmony/bin/harmony_video.py show door`
+
+The first picture turns the screen on; Back or a touch closes it. For a doorbell in Home Assistant,
+make a `rest_command` that POSTs to `http://BOX:8095/show?camera=door` with the header
+`Authorization: Bearer <token>`. Without a token only this machine may ask. All options are at the top
+of `harmony_video.py`.

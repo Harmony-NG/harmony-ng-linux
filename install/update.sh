@@ -57,11 +57,13 @@ install/hub_btstack_run.sh:bin/hub_btstack_run.sh:755 install/safe_reboot.sh:bin
 install/update.sh:update.sh:755"
 PKG_UNITS="hub_daemon.service hub_btstack.service"
 # installed when the package has them: hub_rf (RF remotes, harmony-ng#953), the release name and the
-# opt-in helpers (the RF dongle flasher, the Ethernet/Wi-Fi failover setup)
+# opt-in helpers (the RF dongle flasher, the Ethernet/Wi-Fi failover setup, camera pictures)
 OPT_FILES="hub_rf:bin/hub_rf:755 RELEASE:RELEASE:644
-install/flash_rf_dongle.sh:bin/flash_rf_dongle.sh:755 install/setup_failover.sh:bin/setup_failover.sh:755"
+install/flash_rf_dongle.sh:bin/flash_rf_dongle.sh:755 install/setup_failover.sh:bin/setup_failover.sh:755
+install/harmony_video.py:bin/harmony_video.py:755"
 RF_UNIT=hub_rf.service
 RF_RULE=70-harmony-rf.rules
+VIDEO_UNIT=harmony_video.service
 
 CMD=${1:-status}
 REPO_ARG=${2:-}
@@ -231,6 +233,7 @@ restart_services() {
   "$SYSTEMCTL" restart $SERVICES
   # hub_rf runs while its USB radio is plugged in (the udev rule): restarted only when it runs
   "$SYSTEMCTL" try-restart "$RF_UNIT" 2>/dev/null || true
+  "$SYSTEMCTL" try-restart "$VIDEO_UNIT" 2>/dev/null || true
 }
 
 # install_one SRC DEST MODE: copied next to DEST and renamed over it, so DEST is always whole
@@ -249,7 +252,7 @@ swap_in() {
     _dst=$(echo "$_e" | cut -d: -f2)
     if [ -f "$H/$_dst" ]; then mkdir -p "$ROLLBACK/$(dirname "$_dst")" && cp -pf "$H/$_dst" "$ROLLBACK/$_dst" || return 1; fi
   done
-  for _u in $PKG_UNITS $RF_UNIT; do [ ! -f "$UNITS_DIR/$_u" ] || cp -pf "$UNITS_DIR/$_u" "$ROLLBACK/units/" || return 1; done
+  for _u in $PKG_UNITS $RF_UNIT $VIDEO_UNIT; do [ ! -f "$UNITS_DIR/$_u" ] || cp -pf "$UNITS_DIR/$_u" "$ROLLBACK/units/" || return 1; done
   [ ! -f "$UDEV_DIR/$RF_RULE" ] || cp -pf "$UDEV_DIR/$RF_RULE" "$ROLLBACK/units/" || return 1
   [ ! -f "$H/VERSION" ] || cp -pf "$H/VERSION" "$ROLLBACK/VERSION"
   [ ! -d "$WWW" ] || cp -a "$WWW" "$ROLLBACK/www" || return 1
@@ -271,6 +274,8 @@ swap_in() {
       install_one "$WORK/pkg/install/$RF_RULE" "$UDEV_DIR/$RF_RULE" 644 || { echo "[-] Could not install hub_rf's unit and rule."; return 1; }
     "$UDEVADM" control --reload 2>/dev/null || true
   fi
+  [ ! -f "$WORK/pkg/install/$VIDEO_UNIT" ] || install_one "$WORK/pkg/install/$VIDEO_UNIT" "$UNITS_DIR/$VIDEO_UNIT" 644 ||
+    { echo "[-] Could not install $UNITS_DIR/$VIDEO_UNIT."; return 1; }
   # the web UI: a new folder next to the old one, then swapped
   rm -rf "$WWW.new" "$WWW.old" && mkdir -p "$WWW.new" && tar -xzf "$WORK/$WEBUI" -C "$WWW.new" || {
     echo "[-] Could not unpack the web UI."; rm -rf "$WWW.new"; return 1; }
@@ -291,7 +296,7 @@ roll_back() {
     _dst=$(echo "$_e" | cut -d: -f2)
     [ ! -f "$ROLLBACK/$_dst" ] || install_one "$ROLLBACK/$_dst" "$H/$_dst" "$(echo "$_e" | cut -d: -f3)"
   done
-  for _u in $PKG_UNITS $RF_UNIT; do [ ! -f "$ROLLBACK/units/$_u" ] || install_one "$ROLLBACK/units/$_u" "$UNITS_DIR/$_u" 644; done
+  for _u in $PKG_UNITS $RF_UNIT $VIDEO_UNIT; do [ ! -f "$ROLLBACK/units/$_u" ] || install_one "$ROLLBACK/units/$_u" "$UNITS_DIR/$_u" 644; done
   [ ! -f "$ROLLBACK/units/$RF_RULE" ] || install_one "$ROLLBACK/units/$RF_RULE" "$UDEV_DIR/$RF_RULE" 644
   if [ -d "$ROLLBACK/www" ]; then
     rm -rf "$WWW.old"; [ ! -d "$WWW" ] || mv "$WWW" "$WWW.old"; cp -a "$ROLLBACK/www" "$WWW" && rm -rf "$WWW.old"

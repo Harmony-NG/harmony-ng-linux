@@ -156,7 +156,7 @@ echo "[*] Detected dongle: mode=${MODE} port=${PORT:-none}"
 if [[ "$DRY_RUN" -eq 1 ]]; then
     echo "[dry-run] Would query: $API_URL"
     echo "[dry-run] Would download *-dfu.zip and sha256sums.txt, verify checksum (refused without one)"
-    echo "[dry-run] If mode=runtime, would stop hub_rf, send 'f' to CDC console to enter DFU bootloader"
+    echo "[dry-run] If mode=runtime, would stop hub_rf, send 'f' (then 'F') to CDC console to enter DFU bootloader"
     echo "[dry-run] Would flash with: nrfutil dfu usb-serial -pkg <dfu.zip> -p <dfu_port>"
     echo "[dry-run] Would record the version the dongle reports in $VERSION_FILE and restart hub_rf"
     exit 0
@@ -227,14 +227,19 @@ fi
 
 if [[ "$MODE" == "runtime" ]]; then
     echo "[*] Switching dongle on $PORT to DFU bootloader..."
-    stty -F "$PORT" 115200 raw -echo
-    printf 'f\r\n' > "$PORT" || true
-    for _ in $(seq 1 15); do
-        sleep 1
-        if PORT=$(find_usb_tty "$BOOT_ID"); then
-            MODE="bootloader"
-            break
-        fi
+    # f resets into the bootloader. A clone whose bootloader ignores that reset comes back with its
+    # firmware: F then clears the application, so the bootloader stays until the flash
+    for DFU_CMD in f F; do
+        [[ "$DFU_CMD" == f ]] || PORT=$(find_usb_tty "$RUN_ID") || break
+        stty -F "$PORT" 115200 raw -echo
+        printf '%s\r\n' "$DFU_CMD" > "$PORT" || true
+        for _ in $(seq 1 10); do
+            sleep 1
+            if PORT=$(find_usb_tty "$BOOT_ID"); then
+                MODE="bootloader"
+                break 2
+            fi
+        done
     done
     if [[ "$MODE" != "bootloader" ]]; then
         echo "Error: Dongle did not enter bootloader mode. Press the side button on the dongle and re-run." >&2
