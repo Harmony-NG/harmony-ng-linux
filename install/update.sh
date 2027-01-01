@@ -56,8 +56,10 @@ hub_ota_verify:bin/hub_ota_verify:755 lib/libbearssl.so.0:lib/libbearssl.so.0:64
 install/hub_btstack_run.sh:bin/hub_btstack_run.sh:755 install/safe_reboot.sh:bin/safe_reboot.sh:755
 install/update.sh:update.sh:755"
 PKG_UNITS="hub_daemon.service hub_btstack.service"
-# installed when the package has them: hub_rf (RF remotes, harmony-ng#953) and the release name
-OPT_FILES="hub_rf:bin/hub_rf:755 RELEASE:RELEASE:644"
+# installed when the package has them: hub_rf (RF remotes, harmony-ng#953), the release name and the
+# opt-in helpers (the RF dongle flasher, the Ethernet/Wi-Fi failover setup)
+OPT_FILES="hub_rf:bin/hub_rf:755 RELEASE:RELEASE:644
+install/flash_rf_dongle.sh:bin/flash_rf_dongle.sh:755 install/setup_failover.sh:bin/setup_failover.sh:755"
 RF_UNIT=hub_rf.service
 RF_RULE=70-harmony-rf.rules
 

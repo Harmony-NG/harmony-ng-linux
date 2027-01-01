@@ -45,9 +45,10 @@ The transmitter and the receiver are found by what they can do. With more than o
 
 ## Bluetooth
 
-A Pi 3, 3A+, 4 or 5 has Bluetooth on board, and hub_btstack uses it with nothing to set up. On a Pi 3
-or 3A+ Wi-Fi and Bluetooth share one antenna: use 5 GHz Wi-Fi where you can. To use a USB adapter
-instead, see [Bluetooth adapter](other-boards.md#bluetooth-adapter).
+A Pi 3, 3A+, 4, 5 or Zero 2 W has Bluetooth on board, and hub_btstack uses it with nothing to set up.
+On a Pi 3, 3A+ or Zero 2 W Wi-Fi and Bluetooth share one antenna: use 5 GHz Wi-Fi where you can (the
+Zero 2 W has 2.4 GHz only). To use a USB adapter instead, see
+[Bluetooth adapter](other-boards.md#bluetooth-adapter).
 
 ## HDMI-CEC
 
@@ -66,10 +67,29 @@ It is Linux only, and the plugin store does not list Linux-only plugins yet. Unt
 
 An uploaded plugin is not updated from the store: upload the next release the same way.
 
+## Pi Zero 2 W
+
+The cheapest Pi that runs the image. It has the same processor family and memory (512 MB) as the
+tested Pi 3A+, so it should work the same way, but it has not been tested yet. What differs:
+
+- **HDMI-CEC:** its HDMI port is mini-HDMI, so the [hdmi-cec](#hdmi-cec) plugin needs a mini-HDMI to
+  HDMI adapter or cable.
+- **IR wiring:** it has no pin header. Solder one on, or buy the Zero 2 WH, which comes with one.
+- **USB:** one micro-USB port for devices (the other is power only). A USB IR transceiver, the
+  nRF52840 dongle or a USB Bluetooth adapter needs a micro-USB OTG adapter, and more than one of them
+  a hub too.
+- **Wi-Fi:** 2.4 GHz only, on the antenna that Bluetooth uses too, so a Bluetooth remote may answer
+  more slowly on a busy network.
+- It has its own [case](#case), with a lid for IR wires to modules outside it.
+
 ## Case
 
-[3d-prints](../3d-prints/) has a 3D-printable case for a Pi 3A+, as `.3mf` and `.stl`, printed with
-no supports. Four versions hold the IR LED and the receiver, wired as above, in brackets in the lid;
-they differ in height (64.5 or 40.5 mm) and in which ports are open. A fifth, 28.5 mm high, has no IR
-brackets, for a USB IR device or no IR. Its README lists the parts, which lid goes with which base,
-and the screws.
+[3d-prints](../3d-prints/) has 3D-printable cases, as `.3mf` and `.stl`:
+
+- **Pi 3A+** ([pi-3a-plus](../3d-prints/pi-3a-plus/)), printed with no supports. Four versions hold
+  the IR LED and the receiver, wired as above, in brackets in the lid; they differ in height (64.5 or
+  40.5 mm) and in which ports are open. A fifth, 28.5 mm high, has no IR brackets, for a USB IR device
+  or no IR. Its README lists the parts, which lid goes with which base, and the screws.
+- **Pi Zero 2 W** ([pi-zero-2w](../3d-prints/pi-zero-2w/)): a snap-fit case, 70.6 × 35.6 mm, with
+  every port open. Its closed lid is for a USB IR device or no IR; its GPIO lid has a slot for the
+  Dupont wires to IR modules outside the case.
