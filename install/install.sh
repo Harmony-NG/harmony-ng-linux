@@ -44,9 +44,11 @@ UNITS="hub_daemon.service hub_btstack.service"
 # hub_rf: only with a USB radio for Harmony RF remotes; the radio's udev rule starts it
 RF_UNIT="hub_rf.service"
 RF_RULE="/etc/udev/rules.d/70-harmony-rf.rules"
+# camera pictures on a screen remote: the user enables it
+VIDEO_UNIT="harmony_video.service"
 
 if [ "$UNINSTALL" = 1 ]; then
-  for u in $UNITS $RF_UNIT; do
+  for u in $UNITS $RF_UNIT $VIDEO_UNIT; do
     systemctl disable --now "$u" 2>/dev/null || true
     rm -f "/etc/systemd/system/$u"
   done
@@ -55,10 +57,11 @@ if [ "$UNINSTALL" = 1 ]; then
   systemctl daemon-reload
   rm -f /data/harmony/bin/hub_daemon /data/harmony/bin/hub_btstack /data/harmony/bin/hub_fetch /data/harmony/bin/hub_rf \
         /data/harmony/bin/hub_ota_verify /data/harmony/bin/hub_btstack_run.sh /data/harmony/bin/safe_reboot.sh \
-        /data/harmony/bin/flash_rf_dongle.sh /data/harmony/bin/setup_failover.sh \
+        /data/harmony/bin/flash_rf_dongle.sh /data/harmony/bin/setup_failover.sh /data/harmony/bin/harmony_video.py \
         /data/harmony/lib/libbearssl.so.0 /data/harmony/RELEASE /data/harmony/update.sh /data/harmony/VERSION
   rm -rf /data/harmony/.update /data/harmony/.rollback
   echo "Removed. Settings stay in /data/harmony; the web UI in /cache/www."
+  [ ! -f /etc/harmony-video.json ] || echo "The cameras' settings and passwords stay in /etc/harmony-video.json."
   echo "To use BlueZ again: systemctl enable --now bluetooth"
   exit 0
 fi
@@ -172,9 +175,9 @@ if [ -f /data/harmony/bin/hub_rf ]; then
   install -m 644 "$HERE/hub_rf.service" /etc/systemd/system/
   install -m 644 "$HERE/70-harmony-rf.rules" "$RF_RULE"
   # camera pictures on a screen remote (docs/rf-remotes.md); runs once /etc/harmony-video.json is there
-  if [ -f "$HERE/../src/harmony_video.py" ]; then
-    install -m 755 "$HERE/../src/harmony_video.py" /data/harmony/bin/
-    install -m 644 "$HERE/harmony_video.service" /etc/systemd/system/
+  if [ -f "$HERE/harmony_video.py" ]; then
+    install -m 755 "$HERE/harmony_video.py" /data/harmony/bin/
+    install -m 644 "$HERE/$VIDEO_UNIT" /etc/systemd/system/
   fi
   udevadm control --reload 2>/dev/null || true
 fi
@@ -187,6 +190,7 @@ fi
 systemctl enable $UNITS >/dev/null 2>&1
 if [ "$START" = 1 ]; then
   systemctl start $UNITS
+  systemctl try-restart "$VIDEO_UNIT" 2>/dev/null || true
   echo "Started${_rel:+ harmony-ng-linux $_rel}. Web UI and API: http://$(hostname).local:8089/"
   if [ -f "$RF_RULE" ]; then
     # a radio already plugged in: let its rule start hub_rf now

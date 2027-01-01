@@ -53,9 +53,12 @@ updates over RF. Logs: `journalctl -u hub_rf`.
 
 ## A camera on the remote's screen
 
-A Harmony Elite on the Linux 6.18 system can show a camera: a doorbell, a baby monitor. The picture
-comes over the remote's radio: 15 pictures per second, no sound. The camera's
-password stays on this machine.
+A Harmony Elite that runs Linux 6.18 can show a camera: a doorbell, a baby monitor. The picture comes
+over the remote's radio: up to 15 pictures per second, no sound. The camera's password stays on this
+machine.
+
+It needs a harmony-ng core newer than v4.1.3 on both sides, in `hub_rf` and on the remote
+(harmony-ng#1266 and #1267). An older `hub_rf` has no `/api/rf/picture` and answers 404.
 
 1. `apt install ffmpeg`
 2. Write `/etc/harmony-video.json` and `chmod 600` it:

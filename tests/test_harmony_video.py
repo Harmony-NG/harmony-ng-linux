@@ -57,7 +57,7 @@ conf.write_text(json.dumps({"token": "t", "cameras": {"door": {"url": "rtsp://x"
                                                                 "keys": {"Select": "cross", "DirectionUp": "up"}}}}))
 os.environ.update(PATH=f"{tmp}:{os.environ['PATH']}", HARMONY_VIDEO_CONFIG=str(conf), HARMONY_RF_PORT=str(rf.server_port),
                   HARMONY_VIDEO_PICTURE=str(tmp / "p.jpg"), HARMONY_VIDEO_KEYS=str(tmp / "keys"))
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "install"))
 import harmony_video as hv  # noqa: E402
 
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), hv.Handler)
@@ -101,4 +101,8 @@ buttons = [pad.recv(64).decode() for _ in want]
 assert buttons == want and not (tmp / "keys").exists(), buttons
 A, B = b"\0\0\1\xb3s\0\0\1\xb8g\0\0\1\0p\0\0\1\1slice", b"\0\0\1\0q\0\0\1\1slice"
 assert hv.split_pictures(b"ab" + A + B) == ([A], B) and hv.split_pictures(b"ab\0\0") == ([], b"b\0\0")
+s = object.__new__(hv.Show)
+s.new, s.fps, s.shown = threading.Condition(), 15, 0
+s.waiting = [b"\0\0\1\xb3" + b"x" * hv.PICTURE_MAX, B, A]
+assert s.take(False) is None and s.take(True) == A, "a picture too large for a transfer is dropped, and the video starts anew"
 print("harmony_video: ok, pictures", numbers)

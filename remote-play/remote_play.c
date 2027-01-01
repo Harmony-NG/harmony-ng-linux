@@ -233,11 +233,14 @@ static void *key_worker(void *arg) {
     int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
     unlink(SOCKET_PATH);
     mode_t old = umask(077);
-    if (fd < 0 || bind(fd, (struct sockaddr *)&a, sizeof(a)) != 0) {
-        perror(SOCKET_PATH);
+    bool bound = fd >= 0 && bind(fd, (struct sockaddr *)&a, sizeof(a)) == 0;
+    int err = errno;
+    umask(old);
+    if (!bound) {
+        fprintf(stderr, "%s: %s\n", SOCKET_PATH, strerror(err));
+        if (fd >= 0) close(fd);
         return NULL;
     }
-    umask(old);
     uint32_t held = 0;
     char line[64];
     ssize_t n;
@@ -261,8 +264,8 @@ static bool on_video(uint8_t *buf, size_t size, int32_t lost, bool recovered, vo
     while (size > 0) {
         ssize_t n = write(STDOUT_FILENO, buf, size);
         if (n < 0 && errno == EINTR) continue;
-        if (n <= 0) { /* harmony_video.py ended the picture */
-            finish(1);
+        if (n <= 0) {
+            finish(n < 0 && errno == EPIPE ? 2 : 1); /* EPIPE: harmony_video.py ended the picture */
             break;
         }
         buf += n;
@@ -280,7 +283,7 @@ static void on_event(ChiakiEvent *e, void *user) {
         finish(1);
     } else if (e->type == CHIAKI_EVENT_QUIT) {
         fprintf(stderr, "Remote Play ended: %s\n", chiaki_quit_reason_string(e->quit.reason));
-        finish(1);
+        finish(chiaki_quit_reason_is_error(e->quit.reason) ? 1 : 2);
     }
 }
 
@@ -323,7 +326,7 @@ static int do_key(const char *name, const char *how) {
     int n = snprintf(line, sizeof(line), "%s%s%s", name, how ? " " : "", how ? how : "");
     int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
     if (fd < 0 || sendto(fd, line, (size_t)n, 0, (struct sockaddr *)&a, sizeof(a)) != n) {
-        fprintf(stderr, "no Remote Play picture is running\n");
+        fprintf(stderr, "%s\n", errno == EACCES ? "the key socket is root's: run this with sudo" : "no Remote Play picture is running");
         return 1;
     }
     return 0;

@@ -14,7 +14,7 @@ machine):
                              "slot": 1,         the remote, 1 to 6
                              "seconds": 60,     how long a request shows it
                              "rotate": false,   true: lying on its side, over the whole screen
-                             "fps": 15,
+                             "fps": 15,         (a "command": always 15)
                              "kbit": 250 } } }  per second: more makes the remote fall behind
 
 In place of "url", "command": ["program", "argument"] runs a program that writes H.264 on its standard
@@ -177,7 +177,7 @@ class Show(threading.Thread):
         self.name, self.cam = name, cam
         self.end = time.monotonic() + seconds
         self.waiting = []
-        self.fps = int(cam.get("fps", 15))
+        self.fps = 15 if "command" in cam else int(cam.get("fps", 15))
         self.new = threading.Condition()
         self.shown = 0
         self.source = subprocess.Popen(cam["command"], stdout=subprocess.PIPE) if "command" in cam else None
@@ -203,7 +203,8 @@ class Show(threading.Thread):
 
     def take(self, restart):
         """The pictures that wait, as many as fit one transfer. They build on each other: after a fault
-        (restart), and when they are a second behind, it goes on with one that starts the video anew."""
+        (restart), and when they are a second behind, it goes on with one that starts the video anew. None:
+        one that fits no transfer was dropped, so the next one has to start anew."""
         with self.new:
             if not self.waiting:
                 self.new.wait(1)
@@ -211,6 +212,9 @@ class Show(threading.Thread):
                 starts = [i for i, p in enumerate(self.waiting) if p[3] == 0xB3]
                 if starts or restart:
                     self.waiting = self.waiting[starts[-1]:] if starts else []
+            if self.waiting and len(self.waiting[0]) > PICTURE_MAX:
+                del self.waiting[0]
+                return None
             data = b""
             while self.waiting and len(data) + len(self.waiting[0]) <= PICTURE_MAX:
                 data += self.waiting.pop(0)
@@ -230,6 +234,7 @@ class Show(threading.Thread):
             while time.monotonic() < self.end and errors < ERRORS_MAX:
                 data = self.take(restart)
                 if not data:
+                    restart |= data is None
                     continue
                 try:
                     ok, closed, error = send_picture(data, int(self.cam.get("slot", 1)), self.cam.get("keys", ()))

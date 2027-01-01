@@ -141,5 +141,6 @@ running it on Linux, open an [issue here](https://github.com/Harmony-NG/harmony-
 
 ## License
 
-MIT, as harmony-ng. Logitech, Harmony, and related marks are trademarks or registered trademarks of
+MIT, as harmony-ng, except [`remote-play/`](remote-play/), which uses chiaki-ng's library and is under
+[AGPL-3.0-only with an OpenSSL exception](remote-play/LICENSE); it is not in the release packages. Logitech, Harmony, and related marks are trademarks or registered trademarks of
 Logitech Europe S.A. This project is not affiliated with, sponsored by, or endorsed by Logitech.

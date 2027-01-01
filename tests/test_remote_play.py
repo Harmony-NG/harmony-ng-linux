@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """remote_play against the fake PS5 of the plugin ps5-remote: takes over the plugin's registration, wakes the
 console from rest mode, logs in, and the buttons arrive. The fake one sends no picture.
+Not in tests/run.sh, and so not in CI: it needs remote-play/build.sh's program (chiaki-ng) and a checkout
+of harmony-ng-plugins. Run it by hand after a change in remote-play/.
 
     test_remote_play.py PATH/remote_play PATH/harmony-ng-plugins/ps5-remote
 """

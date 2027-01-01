@@ -100,9 +100,9 @@ package() {
   echo "v$1" > "$_p/RELEASE"
   [ "${6:-}" = noota ] || echo "$4" > "$_p/OTA_PLATFORM"
   echo "new $1" > "$_p/lib/libbearssl.so.0"
-  for f in hub_btstack_run.sh safe_reboot.sh; do echo "new $f $1" > "$_p/install/$f"; done
+  for f in hub_btstack_run.sh safe_reboot.sh harmony_video.py; do echo "new $f $1" > "$_p/install/$f"; done
   cp "$HERE/install/update.sh" "$_p/install/"
-  for f in hub_daemon.service hub_btstack.service hub_rf.service 70-harmony-rf.rules; do echo "new unit $1" > "$_p/install/$f"; done
+  for f in hub_daemon.service hub_btstack.service hub_rf.service harmony_video.service 70-harmony-rf.rules; do echo "new unit $1" > "$_p/install/$f"; done
   tar -czf "$5/harmony-ng-linux-${4#linux-}.tar.gz" -C "$T/pkgsrc" harmony-ng-linux
 }
 mkdir -p "$T/ui" && echo "new ui" > "$T/ui/index.html" && tar -czf "$T/webui.tar.gz" -C "$T/ui" .
@@ -169,6 +169,8 @@ check '[ "$(cat "$W/index.html")" = "new ui" ] && [ "$(cat "$H/lib/libbearssl.so
 check '[ "$(cat "$H/bin/hub_rf")" = "new hub_rf 4.0.1-2" ] && [ "$(cat "$U/hub_rf.service")" = "new unit 4.0.1-2" ] && [ "$(cat "$UD/70-harmony-rf.rules")" = "new unit 4.0.1-2" ] &&
        grep -q "^try-restart hub_rf.service" "$T/systemctl.log"' \
   "apply: hub_rf, its unit and the radio's udev rule installed, hub_rf restarted if it runs"
+check '[ "$(cat "$H/bin/harmony_video.py")" = "new harmony_video.py 4.0.1-2" ] && [ "$(cat "$U/harmony_video.service")" = "new unit 4.0.1-2" ]' \
+  "apply: harmony_video.py and its unit installed"
 check '[ "$(state)" = restarting ] && grep -q "^version=4.0.1-2" "$T/state" && grep -q "^run=run-1" "$T/state" && [ ! -f "$T/flag" ] && [ ! -d "$T/lock" ]' \
   "apply: state restarting 4.0.1-2 with the run id, flag and lock removed"
 check '[ "$(cat "$H/.rollback/bin/hub_fetch")" = "old hub_fetch" ] && [ "$(cat "$H/.rollback/www/index.html")" = "old ui" ]' "apply: the old release kept in .rollback"
